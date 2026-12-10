@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
+import { clearStudentLoginIntent, saveStudentLoginIntent, type PendingStudentAction } from "@/lib/student-login-intent";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -53,7 +54,7 @@ type AuthCtx = {
   maCLB: number | null;
   biKhoa: boolean;
   ready: boolean;
-  requireLogin: () => void;
+  requireLogin: (action?: PendingStudentAction) => void;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
 };
@@ -72,6 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [vaiTro, setVaiTro] = useState<TenVaiTro | null>(null);
   const [infoFor, setInfoFor] = useState<string | null | undefined>(undefined);
   const [askLogin, setAskLogin] = useState(false);
+  const goingToStudentLogin = useRef(false);
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
@@ -124,7 +126,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     maCLB: vaiTro === "DaiDienCLB" ? (nguoiDung?.MaCLB ?? null) : null,
     biKhoa: nguoiDung?.TrangThaiTaiKhoan === "BiKhoa",
     ready: sessionLoaded && infoFor === uid,
-    requireLogin: () => setAskLogin(true),
+    requireLogin: (action) => {
+      saveStudentLoginIntent(action);
+      setAskLogin(true);
+    },
     signOut,
     refresh: async () => {
       if (uid) await loadInfo(uid);
@@ -134,7 +139,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={value}>
       {children}
-      <AlertDialog open={askLogin} onOpenChange={setAskLogin}>
+      <AlertDialog open={askLogin} onOpenChange={(open) => {
+        if (!open && !goingToStudentLogin.current) clearStudentLoginIntent();
+        goingToStudentLogin.current = false;
+        setAskLogin(open);
+      }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Bạn cần đăng nhập</AlertDialogTitle>
@@ -146,7 +155,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           <AlertDialogFooter>
             <AlertDialogCancel>Để sau</AlertDialogCancel>
             <AlertDialogAction asChild>
-              <Link to="/dang-nhap" onClick={() => setAskLogin(false)}>
+              <Link to="/dang-nhap" onClick={() => { goingToStudentLogin.current = true; }}>
                 Đăng nhập
               </Link>
             </AlertDialogAction>

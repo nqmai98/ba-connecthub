@@ -237,7 +237,7 @@ export function FollowButton({ maCLB, className }: { maCLB: number; className?: 
         )}
         disabled={toggle.isPending}
         onClick={() => {
-          if (!maNguoiDung) return requireLogin();
+          if (!maNguoiDung) return requireLogin({ type: "follow", maCLB });
           if (dangTheoDoi) setConfirm(true);
           else toggle.mutate({ maCLB, theoDoi: true });
         }}
@@ -297,7 +297,7 @@ export function FavoriteButton({ maBaiDang }: { maBaiDang: number }) {
         )}
         disabled={toggle.isPending}
         onClick={() => {
-          if (!maNguoiDung) return requireLogin();
+          if (!maNguoiDung) return requireLogin({ type: "favorite", maSuKien: maBaiDang });
           if (daLuu) setConfirm(true);
           else toggle.mutate({ maBaiDang, yeuThich: true });
         }}

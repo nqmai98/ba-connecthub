@@ -440,12 +440,16 @@ export function useToggleTheoDoi() {
   const { maNguoiDung } = useAuth();
   return useMutation({
     mutationFn: async ({ maCLB, theoDoi }: { maCLB: number; theoDoi: boolean }) => {
+      if (!maNguoiDung) throw new Error("Bạn cần đăng nhập");
       const r = theoDoi
-        ? await supabase.from("theo_doi_clb").insert({ MaNguoiDung: maNguoiDung!, MaCLB: maCLB })
+        ? await supabase.from("theo_doi_clb").upsert(
+            { MaNguoiDung: maNguoiDung, MaCLB: maCLB },
+            { onConflict: "MaNguoiDung,MaCLB", ignoreDuplicates: true },
+          )
         : await supabase
             .from("theo_doi_clb")
             .delete()
-            .eq("MaNguoiDung", maNguoiDung!)
+            .eq("MaNguoiDung", maNguoiDung)
             .eq("MaCLB", maCLB);
       if (r.error) throw r.error;
       return theoDoi;
@@ -510,14 +514,18 @@ export function useToggleYeuThich() {
   const { maNguoiDung } = useAuth();
   return useMutation({
     mutationFn: async ({ maBaiDang, yeuThich }: { maBaiDang: number; yeuThich: boolean }) => {
+      if (!maNguoiDung) throw new Error("Bạn cần đăng nhập");
       const r = yeuThich
         ? await supabase
             .from("yeu_thich_su_kien")
-            .insert({ MaNguoiDung: maNguoiDung!, MaBaiDang: maBaiDang })
+            .upsert(
+              { MaNguoiDung: maNguoiDung, MaBaiDang: maBaiDang },
+              { onConflict: "MaNguoiDung,MaBaiDang", ignoreDuplicates: true },
+            )
         : await supabase
             .from("yeu_thich_su_kien")
             .delete()
-            .eq("MaNguoiDung", maNguoiDung!)
+            .eq("MaNguoiDung", maNguoiDung)
             .eq("MaBaiDang", maBaiDang);
       if (r.error) throw r.error;
       return yeuThich;

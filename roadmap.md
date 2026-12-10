@@ -1,0 +1,3 @@
+- [ ] Lưu trang và thao tác chờ từ nút theo dõi/yêu thích hoặc đăng nhập sinh viên.
+- [ ] Quay lại đường dẫn nội bộ an toàn, thực hiện thao tác đúng một lần và xóa khi hủy/lỗi.
+- [ ] Kiểm thử luồng, xác nhận bản xem trước và lưu thay đổi.

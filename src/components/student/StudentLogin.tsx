@@ -5,6 +5,7 @@ import logo from "@/assets/bav-logo.png.asset.json";
 import { lovable } from "@/integrations/lovable/index";
 import { DOMAIN_ERR, useStudentLoginRedirect } from "@/lib/use-student-login";
 import { Button } from "@/components/ui/button";
+import { clearStudentLoginIntent } from "@/lib/student-login-intent";
 
 /**
  * Trang đăng nhập Sinh viên (link "/dang-nhap"): hiện thẳng nút đăng nhập Google
@@ -17,18 +18,25 @@ export function StudentLogin() {
 
   const google = async () => {
     setBusy(true);
-    const result = await lovable.auth.signInWithOAuth("google", {
-      // Quay về /dang-nhap (đã xử lý sẵn đăng nhập sinh viên)
-      redirect_uri: window.location.origin + "/dang-nhap",
-      extraParams: { hd: "hvnh.edu.vn", prompt: "select_account" },
-    });
-    if (result.error) {
-      toast.error(DOMAIN_ERR + ". Không thể đăng nhập bằng tài khoản Google này.");
+    try {
+      const result = await lovable.auth.signInWithOAuth("google", {
+        // Quay về /dang-nhap (đã xử lý sẵn đăng nhập sinh viên)
+        redirect_uri: window.location.origin + "/dang-nhap",
+        extraParams: { hd: "hvnh.edu.vn", prompt: "select_account" },
+      });
+      if (result.error) {
+        clearStudentLoginIntent();
+        toast.error(DOMAIN_ERR + ". Không thể đăng nhập bằng tài khoản Google này.");
+        setBusy(false);
+        return;
+      }
+      if (result.redirected) return;
       setBusy(false);
-      return;
+    } catch {
+      clearStudentLoginIntent();
+      toast.error("Không thể đăng nhập bằng tài khoản Google này. Vui lòng thử lại.");
+      setBusy(false);
     }
-    if (result.redirected) return;
-    setBusy(false);
   };
 
   return (

@@ -7,6 +7,8 @@ import logo from "@/assets/bav-logo.png.asset.json";
 import { NHAN_VAI_TRO, homePath, useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "./NotificationBell";
+import { PendingStudentAction } from "./PendingStudentAction";
+import { saveStudentLoginIntent } from "@/lib/student-login-intent";
 
 type Item = { to: string; label: string; exact?: boolean };
 
@@ -43,6 +45,7 @@ export function StudentNav() {
 
   return (
     <header className="glass-nav sticky top-0 z-40 border-b border-white/60 shadow-[0_6px_24px_-16px_rgb(31_35_95/0.45)]">
+      <PendingStudentAction />
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 sm:px-6 lg:flex-nowrap">
         <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2.5">
           <img src={logo.url} alt="Logo Học viện Ngân hàng" className="h-11 w-auto shrink-0" />
@@ -130,7 +133,7 @@ export function StudentNav() {
               size="sm"
               className="bg-accent font-bold text-accent-foreground hover:bg-accent/90"
             >
-              <Link to="/dang-nhap">
+              <Link to="/dang-nhap" onClick={() => saveStudentLoginIntent()}>
                 <LogIn className="h-4 w-4" /> Đăng nhập
               </Link>
             </Button>

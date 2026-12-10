@@ -11,3 +11,4 @@
 
 - Data access goes through the browser client with RLS + DB triggers (roles, notifications, status forcing) as the security boundary; UI hiding is cosmetic.
 - Uploaded images live in a private storage bucket and are stored as long-lived signed URLs, because public buckets are blocked in this workspace.
+- Student login intent lives in tab-scoped sessionStorage, validates return paths, and is claimed once by the student navigation's replay component through the existing idempotent follow/favorite mutations; this preserves OAuth intent without changing management login flows.
