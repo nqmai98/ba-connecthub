@@ -140,8 +140,18 @@ export function MucLoc({
 export function BangQL({ cot, children }: { cot: { nhan: string; className?: string }[]; children: ReactNode }) {
   return (
     <div className="overflow-x-auto rounded-2xl border bg-card shadow-[var(--shadow-soft)]">
-      <table className="w-full min-w-[720px] table-fixed text-sm">
-        <thead className="border-b bg-muted/60 text-left text-xs font-extrabold uppercase tracking-wide text-muted-foreground">
+      {/* Điện thoại: mỗi dòng thành một thẻ (tên ở trên, trạng thái + nút ở dưới), không phải cuộn ngang */}
+      <table
+        className={cn(
+          "w-full text-sm md:min-w-[720px] md:table-fixed",
+          "max-md:block max-md:[&>tbody]:block",
+          "max-md:[&>tbody>tr]:grid max-md:[&>tbody>tr]:grid-cols-[minmax(0,1fr)_auto] max-md:[&>tbody>tr]:items-center",
+          "max-md:[&>tbody>tr]:gap-x-3 max-md:[&>tbody>tr]:gap-y-2.5 max-md:[&>tbody>tr]:p-4",
+          "max-md:[&>tbody>tr>td:nth-child(-n+2)]:col-span-2",
+          "max-md:[&>tbody>tr>td:nth-child(2)]:pl-[52px]",
+        )}
+      >
+        <thead className="border-b bg-muted/60 max-md:hidden text-left text-xs font-extrabold uppercase tracking-wide text-muted-foreground">
           <tr>
             {cot.map((c, i) => (
               <th key={i} className={cn("px-4 py-3", c.className)}>
@@ -157,7 +167,7 @@ export function BangQL({ cot, children }: { cot: { nhan: string; className?: str
 }
 
 /** Lớp chung của một ô trong bảng. */
-export const O_BANG = "px-4 py-3 align-middle";
+export const O_BANG = "px-4 py-3 align-middle max-md:p-0";
 
 /** Ô "danh tính": ảnh/chữ viết tắt + tên đậm + dòng phụ. */
 export function DanhTinh({

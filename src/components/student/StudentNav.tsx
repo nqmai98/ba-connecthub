@@ -1,6 +1,8 @@
 import { laEmailNoiBo } from "@/lib/club-account";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { LayoutDashboard, LogIn, LogOut } from "lucide-react";
+import { useState } from "react";
+import { LayoutDashboard, LogIn, LogOut, Menu, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 import logo from "@/assets/bav-logo.png.asset.json";
 import { NHAN_VAI_TRO, homePath, useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -22,6 +24,8 @@ const SINH_VIEN: Item[] = [
 
 /** Thanh điều hướng riêng của giao diện Sinh viên (link gốc "/"). */
 export function StudentNav() {
+  // Điện thoại: menu gọn vào nút ☰, bấm mới xổ xuống (không bị khuất khi hẹp ngang)
+  const [moMenu, setMoMenu] = useState(false);
   const { vaiTro, nguoiDung, signOut, maNguoiDung, session } = useAuth();
   const navigate = useNavigate();
   const laSinhVien = vaiTro === "SinhVien";
@@ -50,14 +54,15 @@ export function StudentNav() {
           </div>
         </Link>
 
-        <div className="order-3 w-full lg:order-2 lg:w-auto lg:flex-1">
-          <nav className="scrollbar-none -mx-1 flex gap-1 overflow-x-auto px-1 lg:justify-center">
+        <div className={cn("order-3 w-full lg:order-2 lg:block lg:w-auto lg:flex-1", moMenu ? "block" : "hidden")}>
+          <nav className="flex flex-col gap-1 rounded-2xl border bg-card p-2 shadow-sm lg:flex-row lg:justify-center lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
             {items.map((it) => (
               <Link
                 key={it.to}
                 to={it.to}
                 activeOptions={{ exact: !!it.exact }}
-                className="shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold text-foreground/80 transition-colors hover:bg-secondary hover:text-primary"
+                onClick={() => setMoMenu(false)}
+                className="w-full shrink-0 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-bold text-foreground/80 transition-colors hover:bg-secondary hover:text-primary lg:w-auto lg:rounded-full lg:py-2"
                 activeProps={{
                   className:
                     "!bg-primary !text-primary-foreground shadow-[0_6px_18px_-8px_rgb(41_45_120/0.8)]",
@@ -130,6 +135,16 @@ export function StudentNav() {
               </Link>
             </Button>
           )}
+          <Button
+            variant="outline"
+            size="sm"
+            className="bg-card/80 lg:hidden"
+            aria-label={moMenu ? "Đóng menu" : "Mở menu"}
+            aria-expanded={moMenu}
+            onClick={() => setMoMenu((v) => !v)}
+          >
+            {moMenu ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </Button>
         </div>
       </div>
     </header>

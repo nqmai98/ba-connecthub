@@ -126,7 +126,7 @@ export function FilterGroup({ label, children }: { label: string; children: Reac
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
       <span className="w-28 shrink-0 text-sm font-bold text-muted-foreground">{label}</span>
-      <div className="scrollbar-none -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">{children}</div>
+      <div className="flex flex-wrap gap-2">{children}</div>
     </div>
   );
 }

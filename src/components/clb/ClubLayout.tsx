@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { LogOut } from "lucide-react";
+import { LogOut, Menu, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 import logo from "@/assets/bav-logo.png.asset.json";
 import { NHAN_VAI_TRO, useAuth } from "@/lib/auth";
 import { useCauLacBo } from "@/lib/data";
@@ -31,6 +32,8 @@ export function ClubLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const { data: clubs } = useCauLacBo();
   const clb = clubs?.find((c) => c.MaCLB === maCLB);
+  // Điện thoại: menu gọn vào nút ☰, bấm mới xổ xuống (không bị khuất khi hẹp ngang)
+  const [moMenu, setMoMenu] = useState(false);
 
   return (
     <div className="min-h-screen bg-[#f3f5fb]">
@@ -46,13 +49,14 @@ export function ClubLayout({ children }: { children: ReactNode }) {
             </div>
           </Link>
 
-          <nav className="scrollbar-none order-3 -mx-1 flex w-full gap-1 overflow-x-auto px-1 lg:order-2 lg:w-auto lg:flex-1 lg:justify-center">
+          <nav className={cn("order-3 w-full flex-col gap-1 rounded-2xl border bg-card p-2 shadow-sm lg:order-2 lg:flex lg:w-auto lg:flex-1 lg:flex-row lg:justify-center lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none", moMenu ? "flex" : "hidden")}>
             {MENU.map((m) => (
               <Link
                 key={m.to}
                 to={m.to}
                 activeOptions={{ exact: !!m.exact }}
-                className="shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-bold text-foreground/80 transition-colors hover:bg-secondary hover:text-primary"
+                onClick={() => setMoMenu(false)}
+                className="w-full shrink-0 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-sm font-bold text-foreground/80 transition-colors hover:bg-secondary hover:text-primary lg:w-auto lg:rounded-full lg:py-2"
                 activeProps={{ className: "!bg-primary !text-primary-foreground" }}
               >
                 {m.label}
@@ -84,6 +88,16 @@ export function ClubLayout({ children }: { children: ReactNode }) {
                 </span>
               </span>
             </Link>
+            <Button
+              variant="outline"
+              size="sm"
+              className="relative lg:hidden"
+              aria-label={moMenu ? "Đóng menu" : "Mở menu"}
+              aria-expanded={moMenu}
+              onClick={() => setMoMenu((v) => !v)}
+            >
+              {moMenu ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </Button>
             <Button
               variant="outline"
               size="sm"

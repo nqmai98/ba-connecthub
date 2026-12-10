@@ -80,7 +80,7 @@ function ActivityLog() {
       title="Nhật ký hoạt động"
       actions={
         <Input
-          className="w-72"
+          className="w-full sm:w-72"
           placeholder="Tìm theo thao tác, người thực hiện..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -93,8 +93,8 @@ function ActivityLog() {
         <Empty text="Chưa ghi nhận thao tác nào" />
       ) : (
         <div className="overflow-x-auto rounded-2xl border bg-card">
-          <table className="w-full min-w-[860px] text-sm">
-            <thead className="bg-muted text-left font-bold">
+          <table className="w-full text-sm max-md:block md:min-w-[860px]">
+            <thead className="bg-muted text-left font-bold max-md:hidden">
               <tr>
                 <th className="p-3">Thời gian</th>
                 <th className="p-3">Người thực hiện</th>
@@ -104,27 +104,33 @@ function ActivityLog() {
                 <th className="p-3">Giá trị mới</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="max-md:block">
               {rows.map((r) => (
-                <tr key={r.MaNhatKy} className="border-t align-top">
-                  <td className="whitespace-nowrap p-3 text-muted-foreground">
+                <tr key={r.MaNhatKy} className="border-t align-top max-md:grid max-md:gap-1 max-md:p-4 max-md:first:border-t-0">
+                  <td className="whitespace-nowrap p-3 text-muted-foreground max-md:p-0 max-md:text-xs">
                     {formatDateTime(r.ThoiGian)}
                   </td>
-                  <td className="p-3 font-semibold">
+                  <td className="p-3 font-semibold max-md:p-0">
                     {r.nguoi_dung?.HoTen || "—"}
                     <div className="text-xs font-medium text-muted-foreground">
                       {laEmailNoiBo(r.nguoi_dung?.EmailTruong) ? emailToUsername(r.nguoi_dung!.EmailTruong) : r.nguoi_dung?.EmailTruong}
                     </div>
                   </td>
-                  <td className="p-3 font-bold text-primary">
+                  <td className="p-3 font-bold text-primary max-md:p-0">
                     {NHAN_HANH_DONG[r.HanhDong] ?? r.HanhDong}
                   </td>
-                  <td className="p-3 text-muted-foreground">
+                  <td className="p-3 text-muted-foreground max-md:p-0 max-md:text-xs">
                     {r.DoiTuongTacDong}
                     {r.MaDoiTuong !== null && ` #${r.MaDoiTuong}`}
                   </td>
-                  <td className="max-w-[220px] p-3 text-muted-foreground">{r.GiaTriCu ?? "—"}</td>
-                  <td className="max-w-[220px] p-3">{r.GiaTriMoi ?? "—"}</td>
+                  <td className="max-w-[220px] p-3 text-muted-foreground max-md:max-w-none max-md:p-0">
+                    <span className="font-bold text-foreground md:hidden">Trước: </span>
+                    {r.GiaTriCu ?? "—"}
+                  </td>
+                  <td className="max-w-[220px] p-3 max-md:max-w-none max-md:p-0">
+                    <span className="font-bold md:hidden">Sau: </span>
+                    {r.GiaTriMoi ?? "—"}
+                  </td>
                 </tr>
               ))}
             </tbody>
