@@ -1,3 +1,4 @@
-- [ ] Lưu trang và thao tác chờ từ nút theo dõi/yêu thích hoặc đăng nhập sinh viên.
-- [ ] Quay lại đường dẫn nội bộ an toàn, thực hiện thao tác đúng một lần và xóa khi hủy/lỗi.
-- [ ] Kiểm thử luồng, xác nhận bản xem trước và lưu thay đổi.
+- [x] Lưu trang và thao tác chờ từ nút theo dõi/yêu thích hoặc đăng nhập sinh viên.
+- [x] Quay lại đường dẫn nội bộ an toàn, thực hiện thao tác đúng một lần và xóa khi hủy/lỗi.
+- [x] Kiểm thử tự động và thao tác chưa đăng nhập trên web; bản xem trước kiểm tra thành công.
+- [ ] Kiểm tra Google và ghi nhận trên CSDL thực tế: tài khoản thử bị quy tắc email trường chặn tạo.
