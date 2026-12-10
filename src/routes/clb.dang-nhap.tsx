@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import logo from "@/assets/bav-logo.png.asset.json";
 import { supabase } from "@/integrations/supabase/client";
@@ -36,6 +36,7 @@ function ClubLoginPage() {
   const navigate = useNavigate();
   const { ready, maNguoiDung, vaiTro, biKhoa, signOut } = useAuth();
   const [loginId, setLoginId] = useState("");
+  const [hienMatKhau, setHienMatKhau] = useState(false);
   const [password, setPassword] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -135,17 +136,29 @@ function ClubLoginPage() {
                 Quên mật khẩu?
               </Link>
             </div>
-            <Input
-              id="pw"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                setErr("");
-              }}
-              placeholder="••••••••"
-            />
+            <div className="relative">
+              <Input
+                id="pw"
+                type={hienMatKhau ? "text" : "password"}
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setErr("");
+                }}
+                placeholder="••••••••"
+                className="pr-10"
+              />
+              <button
+                type="button"
+                aria-label={hienMatKhau ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                title={hienMatKhau ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                onClick={() => setHienMatKhau((v) => !v)}
+                className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                {hienMatKhau ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
           {err && <p className="text-sm font-semibold text-destructive">{err}</p>}
           <Button
