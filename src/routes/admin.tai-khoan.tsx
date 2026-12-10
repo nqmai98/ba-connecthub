@@ -1,29 +1,39 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { z } from "zod";
-import { QuanLyCLB, type SearchQL } from "@/components/admin/QuanLyCLB";
-import { laEmailNoiBo } from "@/lib/club-account";
 import { useServerFn } from "@tanstack/react-start";
-import { Trash2 } from "lucide-react";
-import { deleteUserAccount } from "@/lib/admin.functions";
-import { ConfirmDialog } from "@/components/common";
-import { FilterChip } from "@/components/student/Filters";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
+import { Lock, LockOpen, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
-import { Empty, GridSkeleton, Page, RoleGate } from "@/components/common";
+import { deleteUserAccount } from "@/lib/admin.functions";
+import { laEmailNoiBo } from "@/lib/club-account";
 import { NHAN_VAI_TRO, useAuth, type TenVaiTro } from "@/lib/auth";
 import { formatDateTime, useCauLacBo } from "@/lib/data";
-import { Button } from "@/components/ui/button";
+import { ConfirmDialog, Empty, GridSkeleton, Page, RoleGate } from "@/components/common";
+import { FilterChip, ResultBar, boDau } from "@/components/student/Filters";
 import { Input } from "@/components/ui/input";
+import { QuanLyCLB, type SearchQL } from "@/components/admin/QuanLyCLB";
+import {
+  BangQL,
+  DanhTinh,
+  NutTT,
+  O_BANG,
+  TrangThaiTK,
+  useDanhSachTaiKhoan,
+  useKhoaTaiKhoan,
+  type DongTaiKhoan,
+  type KhungLoc,
+} from "@/components/admin/BangQuanLy";
 
 export const Route = createFileRoute("/admin/tai-khoan")({
-  // loai: tat-ca | sinh-vien | clb | quan-tri; các tham số còn lại dùng cho mục Câu lạc bộ
+  // loai: tat-ca | sinh-vien | clb | quan-tri; khoi, nhom, tk, capLai, email dùng cho mục Câu lạc bộ
   validateSearch: z.object({
     loai: z.enum(["tat-ca", "sinh-vien", "clb", "quan-tri"]).optional(),
     q: z.string().optional(),
     khoi: z.enum(["DoanThanhNien", "HoiSinhVien", "ChuaPhanLoai"]).optional(),
     nhom: z.coerce.number().int().optional(),
+    tk: z.enum(["co", "chua"]).optional(),
     capLai: z.string().optional(),
     email: z.string().optional(),
   }),
@@ -32,10 +42,7 @@ export const Route = createFileRoute("/admin/tai-khoan")({
       { title: "Quản lý tài khoản – BAV CLUBS" },
       { name: "description", content: "Quản lý tài khoản sinh viên, câu lạc bộ và quản trị viên." },
       { property: "og:title", content: "Quản lý tài khoản – BAV CLUBS" },
-      {
-        property: "og:description",
-        content: "Quản lý tài khoản sinh viên, câu lạc bộ và quản trị viên.",
-      },
+      { property: "og:description", content: "Quản lý tài khoản sinh viên, câu lạc bộ và quản trị viên." },
     ],
   }),
   component: () => (
@@ -52,251 +59,239 @@ const VAI_TRO_CUA_LOAI: Partial<Record<Loai, TenVaiTro>> = {
 };
 
 function QuanLyTaiKhoan() {
-  const { loai = "tat-ca" } = Route.useSearch();
-  const boLoc = <BoLocLoai loai={loai} />;
-  return loai === "clb" ? <QuanLyCLB boLoc={boLoc} /> : <Accounts loai={loai} boLoc={boLoc} />;
-}
-
-/** Danh sách tài khoản dùng chung cho bảng và số đếm trên bộ lọc. */
-function useDanhSachTaiKhoan() {
-  return useQuery({
-    queryKey: ["admin-accounts"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("nguoi_dung")
-        // cau_lac_bo phải chỉ rõ khoá ngoại: giữa nguoi_dung và cau_lac_bo còn một
-        // đường quan hệ nhiều-nhiều qua theo_doi_clb nên PostgREST không tự chọn được
-        .select("*, vai_tro(TenVaiTro), cau_lac_bo!nguoi_dung_MaCLB_fkey(TenCLB, EmailLienHe)")
-        .order("NgayCapTaiKhoan", { ascending: false });
-      if (error) throw error;
-      return data as unknown as DongTaiKhoan[];
-    },
-  });
-}
-
-/** Bộ lọc loại tài khoản: Tất cả · Sinh viên · Câu lạc bộ · Quản trị viên. */
-function BoLocLoai({ loai }: { loai: Loai }) {
+  const { loai = "tat-ca", q = "" } = Route.useSearch();
   const navigate = useNavigate();
-  const { data: ds } = useDanhSachTaiKhoan();
-  const { data: clubs } = useCauLacBo();
-  const dem = (v: TenVaiTro) => (ds ?? []).filter((u) => u.vai_tro?.TenVaiTro === v).length;
-  const chon = (l: Loai) =>
-    navigate({ to: "/admin/tai-khoan", search: l === "tat-ca" ? {} : { loai: l }, replace: true });
-  return (
-    <div className="mb-5 flex flex-wrap items-center gap-2">
-      <span className="mr-1 text-sm font-bold text-muted-foreground">Phân loại</span>
-      <FilterChip active={loai === "tat-ca"} count={ds?.length ?? 0} onClick={() => chon("tat-ca")}>
-        Tất cả
-      </FilterChip>
-      <FilterChip active={loai === "sinh-vien"} count={dem("SinhVien")} onClick={() => chon("sinh-vien")}>
-        Sinh viên
-      </FilterChip>
-      <FilterChip active={loai === "clb"} count={clubs?.length ?? 0} onClick={() => chon("clb")}>
-        Câu lạc bộ
-      </FilterChip>
-      <FilterChip active={loai === "quan-tri"} count={dem("QuanTriVien")} onClick={() => chon("quan-tri")}>
-        Quản trị viên
-      </FilterChip>
-    </div>
-  );
-}
 
-type DongTaiKhoan = {
-  MaNguoiDung: string;
-  HoTen: string;
-  EmailTruong: string;
-  TenDangNhap: string | null;
-  SoDienThoai: string | null;
-  MaVaiTro: number;
-  MaCLB: number | null;
-  TrangThaiTaiKhoan: string;
-  NgayCapTaiKhoan: string;
-  vai_tro: { TenVaiTro: string } | null;
-  cau_lac_bo: { TenCLB: string; EmailLienHe: string | null } | null;
-};
+  const datTuKhoa = (v: string) =>
+    navigate({ to: "/admin/tai-khoan", search: (s: SearchQL) => ({ ...s, q: v || undefined }), replace: true } as never);
 
-function Accounts({ loai, boLoc }: { loai: Loai; boLoc: ReactNode }) {
-  const { maNguoiDung } = useAuth();
-  const qc = useQueryClient();
-  const [search, setSearch] = useState("");
-  const vaiTroLoc = VAI_TRO_CUA_LOAI[loai] ?? null;
-  const [xoa, setXoa] = useState<DongTaiKhoan | null>(null);
-  const xoaTaiKhoan = useServerFn(deleteUserAccount);
-
-  const vaiTroList = useQuery({
-    queryKey: ["vai_tro"],
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("vai_tro")
-        .select("MaVaiTro, TenVaiTro, MoTaQuyen")
-        .order("MaVaiTro");
-      if (error) throw error;
-      return data;
-    },
-  });
-
-  const q = useDanhSachTaiKhoan();
-
-  const doiVaiTro = async (id: string, maVaiTro: number) => {
-    const { error } = await supabase
-      .from("nguoi_dung")
-      .update({ MaVaiTro: maVaiTro })
-      .eq("MaNguoiDung", id);
-    if (error) {
-      toast.error("Đổi vai trò thất bại: " + error.message);
-      return;
-    }
-    const ten = vaiTroList.data?.find((v) => v.MaVaiTro === maVaiTro)?.TenVaiTro as
-      TenVaiTro | undefined;
-    toast.success("Đã đổi vai trò thành " + (ten ? NHAN_VAI_TRO[ten] : "vai trò mới"));
-    qc.invalidateQueries({ queryKey: ["admin-accounts"] });
-  };
-
-  const doiTrangThai = async (id: string, khoa: boolean) => {
-    const { error } = await supabase
-      .from("nguoi_dung")
-      .update({ TrangThaiTaiKhoan: khoa ? "BiKhoa" : "HoatDong" })
-      .eq("MaNguoiDung", id);
-    if (error) {
-      toast.error("Thao tác thất bại: " + error.message);
-      return;
-    }
-    toast.success(khoa ? "Đã khóa tài khoản" : "Đã mở khóa tài khoản");
-    qc.invalidateQueries({ queryKey: ["admin-accounts"] });
-  };
-
-  const xacNhanXoa = async (u: DongTaiKhoan) => {
-    try {
-      await xoaTaiKhoan({ data: { maNguoiDung: u.MaNguoiDung } });
-      toast.success("Đã xóa tài khoản " + (u.HoTen || u.TenDangNhap || (laEmailNoiBo(u.EmailTruong) ? "" : u.EmailTruong)));
-      qc.invalidateQueries({ queryKey: ["admin-accounts"] });
-      qc.invalidateQueries({ queryKey: ["dai-dien-clb"] });
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
-  };
-
-  // Lọc theo từ khóa trước, rồi theo vai trò (để số đếm trên từng vai trò khớp với từ khóa)
-  const theoTuKhoa = useMemo(() => {
-    const k = search.trim().toLowerCase();
-    if (!k) return q.data ?? [];
-    return (q.data ?? []).filter((u) =>
-      [u.HoTen, u.EmailTruong, u.TenDangNhap ?? "", u.cau_lac_bo?.TenCLB ?? ""]
-        .join(" ")
-        .toLowerCase()
-        .includes(k),
-    );
-  }, [q.data, search]);
-  const rows = vaiTroLoc ? theoTuKhoa.filter((u) => u.vai_tro?.TenVaiTro === vaiTroLoc) : theoTuKhoa;
+  const khung: KhungLoc = ({ phai, them }) => <BoLocLoai loai={loai} phai={phai} them={them} />;
 
   return (
     <Page
       title="Quản lý tài khoản"
       actions={
-        <Input
-          className="w-72"
-          placeholder="Tìm theo tên, email, username hoặc CLB"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <div className="relative w-full sm:w-80">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            className="h-10 rounded-xl pl-9"
+            placeholder={loai === "clb" ? "Tìm theo tên CLB hoặc tên đăng nhập" : "Tìm theo tên, email hoặc tên đăng nhập"}
+            value={q}
+            onChange={(e) => datTuKhoa(e.target.value)}
+          />
+        </div>
       }
     >
-      {boLoc}
+      {loai === "clb" ? <QuanLyCLB khung={khung} /> : <Accounts loai={loai} khung={khung} />}
+    </Page>
+  );
+}
 
+/** Thẻ lọc: Tất cả · Sinh viên · Câu lạc bộ · Quản trị viên (giống nhau ở mọi mục). */
+function BoLocLoai({ loai, phai, them }: { loai: Loai; phai?: ReactNode; them?: ReactNode }) {
+  const navigate = useNavigate();
+  const { data: ds } = useDanhSachTaiKhoan();
+  const { data: clubs } = useCauLacBo();
+  const dem = (v: TenVaiTro) => (ds ?? []).filter((u) => u.vai_tro?.TenVaiTro === v).length;
+  // Đổi mục thì giữ từ khóa tìm kiếm, bỏ các bộ lọc riêng của mục cũ
+  const chon = (l: Loai) =>
+    navigate({
+      to: "/admin/tai-khoan",
+      search: (s: SearchQL) => ({ q: s.q, loai: l === "tat-ca" ? undefined : l }),
+      replace: true,
+    } as never);
+
+  return (
+    <div className="mb-5 space-y-3 rounded-2xl border bg-card p-4 shadow-[var(--shadow-soft)] sm:p-5">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+          <span className="w-28 shrink-0 text-sm font-bold text-muted-foreground">Phân loại</span>
+          <div className="scrollbar-none -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+            <FilterChip active={loai === "tat-ca"} count={ds?.length ?? 0} onClick={() => chon("tat-ca")}>
+              Tất cả
+            </FilterChip>
+            <FilterChip active={loai === "sinh-vien"} count={dem("SinhVien")} onClick={() => chon("sinh-vien")}>
+              Sinh viên
+            </FilterChip>
+            <FilterChip active={loai === "clb"} count={clubs?.length ?? 0} onClick={() => chon("clb")}>
+              Câu lạc bộ
+            </FilterChip>
+            <FilterChip active={loai === "quan-tri"} count={dem("QuanTriVien")} onClick={() => chon("quan-tri")}>
+              Quản trị viên
+            </FilterChip>
+          </div>
+        </div>
+        {phai && <div className="flex shrink-0 flex-wrap gap-2">{phai}</div>}
+      </div>
+      {them}
+    </div>
+  );
+}
+
+/** Mục Tất cả / Sinh viên / Quản trị viên: bảng tài khoản. */
+function Accounts({ loai, khung }: { loai: Loai; khung: KhungLoc }) {
+  const { q: tuKhoa = "" } = Route.useSearch();
+  const navigate = useNavigate();
+  const { maNguoiDung } = useAuth();
+  const qc = useQueryClient();
+  const khoaTK = useKhoaTaiKhoan();
+  const [xoa, setXoa] = useState<DongTaiKhoan | null>(null);
+  const xoaTaiKhoan = useServerFn(deleteUserAccount);
+  const vaiTroLoc = VAI_TRO_CUA_LOAI[loai] ?? null;
+
+  const vaiTroList = useQuery({
+    queryKey: ["vai_tro"],
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("vai_tro").select("MaVaiTro, TenVaiTro, MoTaQuyen").order("MaVaiTro");
+      if (error) throw error;
+      return data;
+    },
+  });
+  const q = useDanhSachTaiKhoan();
+
+  const doiVaiTro = async (id: string, maVaiTro: number) => {
+    const { error } = await supabase.from("nguoi_dung").update({ MaVaiTro: maVaiTro }).eq("MaNguoiDung", id);
+    if (error) {
+      toast.error("Đổi vai trò thất bại: " + error.message);
+      return;
+    }
+    const ten = vaiTroList.data?.find((v) => v.MaVaiTro === maVaiTro)?.TenVaiTro as TenVaiTro | undefined;
+    toast.success("Đã đổi vai trò thành " + (ten ? NHAN_VAI_TRO[ten] : "vai trò mới"));
+    void qc.invalidateQueries({ queryKey: ["admin-accounts"] });
+  };
+
+  const tenCua = (u: DongTaiKhoan | null) =>
+    u?.HoTen || u?.TenDangNhap || (laEmailNoiBo(u?.EmailTruong) ? "" : u?.EmailTruong) || "";
+
+  const xacNhanXoa = async (u: DongTaiKhoan) => {
+    try {
+      await xoaTaiKhoan({ data: { maNguoiDung: u.MaNguoiDung } });
+      toast.success("Đã xóa tài khoản " + tenCua(u));
+      void qc.invalidateQueries({ queryKey: ["admin-accounts"] });
+      void qc.invalidateQueries({ queryKey: ["dai-dien-clb"] });
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+
+  const rows = useMemo(() => {
+    const k = boDau(tuKhoa.trim());
+    return (q.data ?? [])
+      .filter((u) => !vaiTroLoc || u.vai_tro?.TenVaiTro === vaiTroLoc)
+      .filter(
+        (u) =>
+          !k ||
+          boDau([u.HoTen, u.EmailTruong, u.TenDangNhap ?? "", u.cau_lac_bo?.TenCLB ?? ""].join(" ")).includes(k),
+      );
+  }, [q.data, tuKhoa, vaiTroLoc]);
+
+  /** Dòng phụ dưới tên: email (sinh viên, quản trị) hoặc tên đăng nhập · CLB phụ trách (đại diện CLB). */
+  const dongPhu = (u: DongTaiKhoan) => {
+    if (u.vai_tro?.TenVaiTro === "DaiDienCLB" || laEmailNoiBo(u.EmailTruong))
+      return [u.TenDangNhap, u.cau_lac_bo?.TenCLB].filter(Boolean).join(" · ") || "—";
+    return u.EmailTruong;
+  };
+
+  return (
+    <>
+      {khung({})}
       {q.isLoading ? (
         <GridSkeleton n={3} />
-      ) : !rows.length ? (
-        <Empty text="Không có tài khoản phù hợp" />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border bg-card">
-          <table className="w-full min-w-[900px] text-sm">
-            <thead className="bg-muted text-left font-bold">
-              <tr>
-                <th className="p-3">Họ tên</th>
-                <th className="p-3">Email / Tên đăng nhập</th>
-                <th className="p-3">CLB phụ trách</th>
-                <th className="p-3">Ngày cấp</th>
-                <th className="p-3">Vai trò</th>
-                <th className="p-3">Trạng thái</th>
-                <th className="p-3"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((u) => (
-                <tr key={u.MaNguoiDung} className="border-t">
-                  <td className="p-3 font-semibold">{u.HoTen || "—"}</td>
-                  <td className="p-3">
-                    {u.TenDangNhap ?? (laEmailNoiBo(u.EmailTruong) ? "—" : u.EmailTruong)}
-                    {(u.TenDangNhap || laEmailNoiBo(u.EmailTruong)) && (
-                      <div className="text-xs text-muted-foreground">
-                        {laEmailNoiBo(u.EmailTruong)
-                          ? (u.cau_lac_bo?.EmailLienHe ?? "—")
-                          : u.EmailTruong}
-                      </div>
-                    )}
-                  </td>
-                  <td className="p-3 text-muted-foreground">{u.cau_lac_bo?.TenCLB ?? "—"}</td>
-                  <td className="whitespace-nowrap p-3 text-muted-foreground">
-                    {formatDateTime(u.NgayCapTaiKhoan)}
-                  </td>
-                  <td className="p-3">
-                    <select
-                      disabled={u.MaNguoiDung === maNguoiDung}
-                      className="h-9 rounded-md border bg-background px-2"
-                      value={u.MaVaiTro}
-                      onChange={(e) => doiVaiTro(u.MaNguoiDung, Number(e.target.value))}
-                    >
-                      {vaiTroList.data?.map((v) => (
-                        <option key={v.MaVaiTro} value={v.MaVaiTro}>
-                          {NHAN_VAI_TRO[v.TenVaiTro as TenVaiTro] ?? v.TenVaiTro}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="p-3">
-                    {u.TrangThaiTaiKhoan === "BiKhoa" ? (
-                      <span className="font-bold text-destructive">Đã khóa</span>
-                    ) : (
-                      <span className="font-bold text-success">Hoạt động</span>
-                    )}
-                  </td>
-                  <td className="p-3">
-                    {u.MaNguoiDung !== maNguoiDung && (
-                      <div className="flex justify-end gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            doiTrangThai(u.MaNguoiDung, u.TrangThaiTaiKhoan !== "BiKhoa")
-                          }
-                        >
-                          {u.TrangThaiTaiKhoan === "BiKhoa" ? "Mở khóa" : "Khóa"}
-                        </Button>
-                        {u.vai_tro?.TenVaiTro !== "QuanTriVien" && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            aria-label={"Xóa tài khoản " + (u.HoTen || u.TenDangNhap || "")}
-                            className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            onClick={() => setXoa(u)}
+        <>
+          <ResultBar
+            count={rows.length}
+            unit="tài khoản"
+            filtering={!!tuKhoa}
+            onClear={() =>
+              navigate({ to: "/admin/tai-khoan", search: (s: SearchQL) => ({ ...s, q: undefined }), replace: true } as never)
+            }
+          />
+          {!rows.length ? (
+            <Empty text="Không có tài khoản phù hợp" />
+          ) : (
+            <BangQL
+              cot={[
+                { nhan: "Tài khoản" },
+                { nhan: "Vai trò", className: "w-48" },
+                { nhan: "Ngày cấp", className: "w-52" },
+                { nhan: "Trạng thái", className: "w-40" },
+                { nhan: "", className: "w-56" },
+              ]}
+            >
+              {rows.map((u) => {
+                const laToi = u.MaNguoiDung === maNguoiDung;
+                const khoa = u.TrangThaiTaiKhoan === "BiKhoa";
+                return (
+                  <tr key={u.MaNguoiDung} className="transition-colors hover:bg-muted/40">
+                    <td className={O_BANG}>
+                      <DanhTinh
+                        ten={tenCua(u) || "—"}
+                        phu={dongPhu(u)}
+                        nhan={
+                          laToi && (
+                            <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-extrabold text-accent-foreground">
+                              Bạn
+                            </span>
+                          )
+                        }
+                      />
+                    </td>
+                    <td className={O_BANG}>
+                      <select
+                        disabled={laToi}
+                        aria-label={"Vai trò của " + tenCua(u)}
+                        className="h-9 w-full rounded-lg border bg-background px-2 font-semibold disabled:opacity-60"
+                        value={u.MaVaiTro}
+                        onChange={(e) => doiVaiTro(u.MaNguoiDung, Number(e.target.value))}
+                      >
+                        {vaiTroList.data?.map((v) => (
+                          <option key={v.MaVaiTro} value={v.MaVaiTro}>
+                            {NHAN_VAI_TRO[v.TenVaiTro as TenVaiTro] ?? v.TenVaiTro}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className={`${O_BANG} whitespace-nowrap text-muted-foreground`}>
+                      {formatDateTime(u.NgayCapTaiKhoan)}
+                    </td>
+                    <td className={O_BANG}>
+                      <TrangThaiTK trangThai={u.TrangThaiTaiKhoan} />
+                    </td>
+                    <td className={O_BANG}>
+                      {!laToi && (
+                        <div className="flex justify-end gap-2">
+                          <NutTT
+                            icon={khoa ? <LockOpen className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+                            onClick={() => khoaTK(u.MaNguoiDung, !khoa)}
                           >
-                            <Trash2 className="h-3.5 w-3.5" /> Xóa
-                          </Button>
-                        )}
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                            {khoa ? "Mở khóa" : "Khóa"}
+                          </NutTT>
+                          {u.vai_tro?.TenVaiTro !== "QuanTriVien" && (
+                            <NutTT
+                              nguyHiem
+                              nhan={"Xóa tài khoản " + tenCua(u)}
+                              icon={<Trash2 className="h-3.5 w-3.5" />}
+                              onClick={() => setXoa(u)}
+                            >
+                              Xóa
+                            </NutTT>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </BangQL>
+          )}
+        </>
       )}
       <ConfirmDialog
         open={!!xoa}
         onOpenChange={(o) => !o && setXoa(null)}
-        title={`Xóa tài khoản ${xoa?.HoTen || xoa?.TenDangNhap || (laEmailNoiBo(xoa?.EmailTruong) ? "" : xoa?.EmailTruong) || ""}?`}
+        title={`Xóa tài khoản ${tenCua(xoa)}?`}
         description={
           xoa?.vai_tro?.TenVaiTro === "DaiDienCLB"
             ? `Tài khoản đại diện sẽ bị xóa vĩnh viễn; CLB ${xoa?.cau_lac_bo?.TenCLB ?? ""} vẫn được giữ lại.`
@@ -306,6 +301,6 @@ function Accounts({ loai, boLoc }: { loai: Loai; boLoc: ReactNode }) {
         destructive
         onConfirm={() => xoa && xacNhanXoa(xoa)}
       />
-    </Page>
+    </>
   );
 }

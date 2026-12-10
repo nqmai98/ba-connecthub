@@ -1,0 +1,171 @@
+import type { ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+/**
+ * Các phần giao diện dùng chung cho mọi mục của trang Quản lý tài khoản
+ * (Tất cả · Sinh viên · Câu lạc bộ · Quản trị viên) để các mục trình bày giống nhau.
+ */
+
+export type DongTaiKhoan = {
+  MaNguoiDung: string;
+  HoTen: string;
+  EmailTruong: string;
+  TenDangNhap: string | null;
+  SoDienThoai: string | null;
+  MaVaiTro: number;
+  MaCLB: number | null;
+  TrangThaiTaiKhoan: string;
+  NgayCapTaiKhoan: string;
+  vai_tro: { TenVaiTro: string } | null;
+  cau_lac_bo: { TenCLB: string; EmailLienHe: string | null } | null;
+};
+
+/** Toàn bộ tài khoản (dùng cho bảng, số đếm bộ lọc và trạng thái tài khoản CLB). */
+export function useDanhSachTaiKhoan() {
+  return useQuery({
+    queryKey: ["admin-accounts"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("nguoi_dung")
+        // cau_lac_bo phải chỉ rõ khoá ngoại: giữa nguoi_dung và cau_lac_bo còn một
+        // đường quan hệ nhiều-nhiều qua theo_doi_clb nên PostgREST không tự chọn được
+        .select("*, vai_tro(TenVaiTro), cau_lac_bo!nguoi_dung_MaCLB_fkey(TenCLB, EmailLienHe)")
+        .order("NgayCapTaiKhoan", { ascending: false });
+      if (error) throw error;
+      return data as unknown as DongTaiKhoan[];
+    },
+  });
+}
+
+/** Khóa / mở khóa một tài khoản. */
+export function useKhoaTaiKhoan() {
+  const qc = useQueryClient();
+  return async (maNguoiDung: string, khoa: boolean) => {
+    const { error } = await supabase
+      .from("nguoi_dung")
+      .update({ TrangThaiTaiKhoan: khoa ? "BiKhoa" : "HoatDong" })
+      .eq("MaNguoiDung", maNguoiDung);
+    if (error) {
+      toast.error("Thao tác thất bại: " + error.message);
+      return;
+    }
+    toast.success(khoa ? "Đã khóa tài khoản" : "Đã mở khóa tài khoản");
+    void qc.invalidateQueries({ queryKey: ["admin-accounts"] });
+  };
+}
+
+/** Khung lọc chung ở đầu mọi mục: hàng "Phân loại" + nút riêng của mục + các hàng lọc thêm. */
+export type KhungLoc = (opts: { phai?: ReactNode; them?: ReactNode }) => ReactNode;
+
+/** Khung bảng: viền bo tròn, tiêu đề cột nhỏ in hoa, các dòng ngăn bằng đường mảnh. */
+export function BangQL({ cot, children }: { cot: { nhan: string; className?: string }[]; children: ReactNode }) {
+  return (
+    <div className="overflow-x-auto rounded-2xl border bg-card shadow-[var(--shadow-soft)]">
+      <table className="w-full min-w-[920px] text-sm">
+        <thead className="border-b bg-muted/60 text-left text-xs font-extrabold uppercase tracking-wide text-muted-foreground">
+          <tr>
+            {cot.map((c, i) => (
+              <th key={i} className={cn("px-4 py-3", c.className)}>
+                {c.nhan}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y">{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Lớp chung của một ô trong bảng. */
+export const O_BANG = "px-4 py-3 align-middle";
+
+/** Ô "danh tính": ảnh/chữ viết tắt + tên đậm + dòng phụ. */
+export function DanhTinh({
+  anh,
+  ten,
+  phu,
+  nhan,
+}: {
+  anh?: ReactNode;
+  ten: string;
+  phu?: ReactNode;
+  nhan?: ReactNode;
+}) {
+  const chuCai =
+    ten
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(-2)
+      .map((w) => w[0])
+      .join("")
+      .toUpperCase() || "?";
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      {anh ?? (
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-extrabold text-primary">
+          {chuCai}
+        </span>
+      )}
+      <div className="min-w-0">
+        <div className="flex items-center gap-2">
+          <span className="truncate font-bold text-foreground">{ten}</span>
+          {nhan}
+        </div>
+        {phu && <div className="mt-0.5 truncate text-xs font-medium text-muted-foreground">{phu}</div>}
+      </div>
+    </div>
+  );
+}
+
+/** Nhãn trạng thái tài khoản. */
+export function TrangThaiTK({ trangThai }: { trangThai: string | null }) {
+  const [nhan, lop] =
+    trangThai === "BiKhoa"
+      ? ["Đã khóa", "bg-destructive/10 text-destructive"]
+      : trangThai
+        ? ["Hoạt động", "bg-success/15 text-success"]
+        : ["Chưa có tài khoản", "bg-muted text-muted-foreground"];
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-extrabold", lop)}>
+      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+      {nhan}
+    </span>
+  );
+}
+
+/** Nút thao tác trong bảng (cùng cỡ ở mọi mục). */
+export function NutTT({
+  icon,
+  children,
+  onClick,
+  nguyHiem,
+  nhan,
+}: {
+  icon: ReactNode;
+  children?: ReactNode;
+  onClick: () => void;
+  nguyHiem?: boolean;
+  nhan?: string;
+}) {
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      title={nhan}
+      aria-label={nhan}
+      onClick={onClick}
+      className={cn(
+        "h-8 gap-1.5 rounded-lg px-2.5 text-xs font-bold",
+        nguyHiem && "border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive",
+      )}
+    >
+      {icon}
+      {children}
+    </Button>
+  );
+}
