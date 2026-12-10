@@ -1,4 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { z } from "zod";
+import { QuanLyCLB, type SearchQL } from "@/components/admin/QuanLyCLB";
 import { laEmailNoiBo } from "@/lib/club-account";
 import { useServerFn } from "@tanstack/react-start";
 import { Trash2 } from "lucide-react";
@@ -6,33 +8,98 @@ import { deleteUserAccount } from "@/lib/admin.functions";
 import { ConfirmDialog } from "@/components/common";
 import { FilterChip } from "@/components/student/Filters";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Empty, GridSkeleton, Page, RoleGate } from "@/components/common";
 import { NHAN_VAI_TRO, useAuth, type TenVaiTro } from "@/lib/auth";
-import { formatDateTime } from "@/lib/data";
+import { formatDateTime, useCauLacBo } from "@/lib/data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/admin/tai-khoan")({
+  // loai: tat-ca | sinh-vien | clb | quan-tri; các tham số còn lại dùng cho mục Câu lạc bộ
+  validateSearch: z.object({
+    loai: z.enum(["tat-ca", "sinh-vien", "clb", "quan-tri"]).optional(),
+    q: z.string().optional(),
+    khoi: z.enum(["DoanThanhNien", "HoiSinhVien", "ChuaPhanLoai"]).optional(),
+    nhom: z.coerce.number().int().optional(),
+    capLai: z.string().optional(),
+    email: z.string().optional(),
+  }),
   head: () => ({
     meta: [
       { title: "Quản lý tài khoản – BAV CLUBS" },
-      { name: "description", content: "Quản lý vai trò và trạng thái tài khoản người dùng." },
+      { name: "description", content: "Quản lý tài khoản sinh viên, câu lạc bộ và quản trị viên." },
       { property: "og:title", content: "Quản lý tài khoản – BAV CLUBS" },
       {
         property: "og:description",
-        content: "Quản lý vai trò và trạng thái tài khoản người dùng.",
+        content: "Quản lý tài khoản sinh viên, câu lạc bộ và quản trị viên.",
       },
     ],
   }),
   component: () => (
     <RoleGate vaiTro={["QuanTriVien"]}>
-      <Accounts />
+      <QuanLyTaiKhoan />
     </RoleGate>
   ),
 });
+
+type Loai = NonNullable<SearchQL["loai"]>;
+const VAI_TRO_CUA_LOAI: Partial<Record<Loai, TenVaiTro>> = {
+  "sinh-vien": "SinhVien",
+  "quan-tri": "QuanTriVien",
+};
+
+function QuanLyTaiKhoan() {
+  const { loai = "tat-ca" } = Route.useSearch();
+  const boLoc = <BoLocLoai loai={loai} />;
+  return loai === "clb" ? <QuanLyCLB boLoc={boLoc} /> : <Accounts loai={loai} boLoc={boLoc} />;
+}
+
+/** Danh sách tài khoản dùng chung cho bảng và số đếm trên bộ lọc. */
+function useDanhSachTaiKhoan() {
+  return useQuery({
+    queryKey: ["admin-accounts"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("nguoi_dung")
+        // cau_lac_bo phải chỉ rõ khoá ngoại: giữa nguoi_dung và cau_lac_bo còn một
+        // đường quan hệ nhiều-nhiều qua theo_doi_clb nên PostgREST không tự chọn được
+        .select("*, vai_tro(TenVaiTro), cau_lac_bo!nguoi_dung_MaCLB_fkey(TenCLB, EmailLienHe)")
+        .order("NgayCapTaiKhoan", { ascending: false });
+      if (error) throw error;
+      return data as unknown as DongTaiKhoan[];
+    },
+  });
+}
+
+/** Bộ lọc loại tài khoản: Tất cả · Sinh viên · Câu lạc bộ · Quản trị viên. */
+function BoLocLoai({ loai }: { loai: Loai }) {
+  const navigate = useNavigate();
+  const { data: ds } = useDanhSachTaiKhoan();
+  const { data: clubs } = useCauLacBo();
+  const dem = (v: TenVaiTro) => (ds ?? []).filter((u) => u.vai_tro?.TenVaiTro === v).length;
+  const chon = (l: Loai) =>
+    navigate({ to: "/admin/tai-khoan", search: l === "tat-ca" ? {} : { loai: l }, replace: true });
+  return (
+    <div className="mb-5 flex flex-wrap items-center gap-2">
+      <span className="mr-1 text-sm font-bold text-muted-foreground">Phân loại</span>
+      <FilterChip active={loai === "tat-ca"} count={ds?.length ?? 0} onClick={() => chon("tat-ca")}>
+        Tất cả
+      </FilterChip>
+      <FilterChip active={loai === "sinh-vien"} count={dem("SinhVien")} onClick={() => chon("sinh-vien")}>
+        Sinh viên
+      </FilterChip>
+      <FilterChip active={loai === "clb"} count={clubs?.length ?? 0} onClick={() => chon("clb")}>
+        Câu lạc bộ
+      </FilterChip>
+      <FilterChip active={loai === "quan-tri"} count={dem("QuanTriVien")} onClick={() => chon("quan-tri")}>
+        Quản trị viên
+      </FilterChip>
+    </div>
+  );
+}
 
 type DongTaiKhoan = {
   MaNguoiDung: string;
@@ -48,11 +115,11 @@ type DongTaiKhoan = {
   cau_lac_bo: { TenCLB: string; EmailLienHe: string | null } | null;
 };
 
-function Accounts() {
+function Accounts({ loai, boLoc }: { loai: Loai; boLoc: ReactNode }) {
   const { maNguoiDung } = useAuth();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
-  const [vaiTroLoc, setVaiTroLoc] = useState<string | null>(null);
+  const vaiTroLoc = VAI_TRO_CUA_LOAI[loai] ?? null;
   const [xoa, setXoa] = useState<DongTaiKhoan | null>(null);
   const xoaTaiKhoan = useServerFn(deleteUserAccount);
 
@@ -69,19 +136,7 @@ function Accounts() {
     },
   });
 
-  const q = useQuery({
-    queryKey: ["admin-accounts"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("nguoi_dung")
-        // cau_lac_bo phải chỉ rõ khoá ngoại: giữa nguoi_dung và cau_lac_bo còn một
-        // đường quan hệ nhiều-nhiều qua theo_doi_clb nên PostgREST không tự chọn được
-        .select("*, vai_tro(TenVaiTro), cau_lac_bo!nguoi_dung_MaCLB_fkey(TenCLB, EmailLienHe)")
-        .order("NgayCapTaiKhoan", { ascending: false });
-      if (error) throw error;
-      return data as unknown as DongTaiKhoan[];
-    },
-  });
+  const q = useDanhSachTaiKhoan();
 
   const doiVaiTro = async (id: string, maVaiTro: number) => {
     const { error } = await supabase
@@ -147,23 +202,7 @@ function Accounts() {
         />
       }
     >
-      {/* Lọc theo vai trò */}
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <span className="mr-1 text-sm font-bold text-muted-foreground">Vai trò</span>
-        <FilterChip active={!vaiTroLoc} count={theoTuKhoa.length} onClick={() => setVaiTroLoc(null)}>
-          Tất cả
-        </FilterChip>
-        {(vaiTroList.data ?? []).map((v) => (
-          <FilterChip
-            key={v.MaVaiTro}
-            active={vaiTroLoc === v.TenVaiTro}
-            count={theoTuKhoa.filter((u) => u.vai_tro?.TenVaiTro === v.TenVaiTro).length}
-            onClick={() => setVaiTroLoc(vaiTroLoc === v.TenVaiTro ? null : v.TenVaiTro)}
-          >
-            {NHAN_VAI_TRO[v.TenVaiTro as TenVaiTro] ?? v.TenVaiTro}
-          </FilterChip>
-        ))}
-      </div>
+      {boLoc}
 
       {q.isLoading ? (
         <GridSkeleton n={3} />

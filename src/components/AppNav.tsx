@@ -33,7 +33,6 @@ const MENUS: Record<TenVaiTro | "guest", Item[]> = {
   QuanTriVien: [
     { to: "/admin", label: "Dashboard", exact: true },
     { to: "/admin/kiem-duyet", label: "Kiểm duyệt" },
-    { to: "/admin/clb", label: "Quản lý CLB" },
     { to: "/admin/tai-khoan", label: "Quản lý tài khoản" },
     { to: "/admin/nhat-ky", label: "Nhật ký" },
     { to: "/thong-bao", label: "Thông báo", notif: true },

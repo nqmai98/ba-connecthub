@@ -26,7 +26,6 @@ type MucMenu = {
 const MENU: MucMenu[] = [
   { to: "/admin", label: "Dashboard", exact: true },
   { to: "/admin/kiem-duyet", label: "Kiểm duyệt", dem: true },
-  { to: "/admin/clb", label: "Quản lý CLB" },
   { to: "/admin/tai-khoan", label: "Quản lý tài khoản" },
   { to: "/admin/nhat-ky", label: "Nhật ký" },
 ];

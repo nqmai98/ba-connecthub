@@ -265,7 +265,8 @@ function Dashboard() {
           </ul>
           {imLang > 0 && (
             <Link
-              to="/admin/clb"
+              to="/admin/tai-khoan"
+              search={{ loai: "clb" }}
               className="mt-3 flex items-center gap-2 rounded-xl bg-warning/15 p-3 text-sm font-semibold"
             >
               <span className="flex-1">
@@ -294,8 +295,8 @@ function Dashboard() {
                     .map((x) => (
                       <li key={x.MaNhom} title={`${x.TenNhom}: ${x.soCLB} CLB, ${x.baiGanDay} bài viết và sự kiện`}>
                         <Link
-                          to="/admin/clb"
-                          search={x.MaNhom > 0 ? { khoi: k, nhom: x.MaNhom } : { khoi: k }}
+                          to="/admin/tai-khoan"
+                          search={x.MaNhom > 0 ? { loai: "clb", khoi: k, nhom: x.MaNhom } : { loai: "clb", khoi: k }}
                           className="group block"
                         >
                           <div className="flex items-baseline justify-between gap-2 text-sm">
@@ -320,7 +321,7 @@ function Dashboard() {
           {chuaPhanLoai.length > 0 && (
             <p className="mt-4 text-xs font-semibold text-muted-foreground">
               {chuaPhanLoai.length} CLB thuộc “Khác” hoặc chưa chọn đơn vị trực thuộc –{" "}
-              <Link to="/admin/clb" search={{ khoi: "ChuaPhanLoai" }} className="font-bold text-primary hover:underline">
+              <Link to="/admin/tai-khoan" search={{ loai: "clb", khoi: "ChuaPhanLoai" }} className="font-bold text-primary hover:underline">
                 xem danh sách
               </Link>
             </p>
