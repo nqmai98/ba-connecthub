@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 /**
@@ -58,14 +59,88 @@ export function useKhoaTaiKhoan() {
   };
 }
 
-/** Khung lọc chung ở đầu mọi mục: hàng "Phân loại" + nút riêng của mục + các hàng lọc thêm. */
-export type KhungLoc = (opts: { phai?: ReactNode; them?: ReactNode }) => ReactNode;
+/**
+ * Khung trang chung của mọi mục: banner + cột bộ lọc dọc bên trái + nội dung bên phải.
+ *  - locThem: các nhóm lọc riêng của mục (thêm vào cột bộ lọc)
+ *  - congCu: nút riêng của mục, đặt cạnh dòng kết quả
+ *  - soLuong / donVi: dòng "Có N ..."
+ */
+export type KhungLoc = (opts: {
+  locThem?: ReactNode;
+  congCu?: ReactNode;
+  soLuong: number;
+  donVi: string;
+  /** Số lượng cho nhóm lọc "Trạng thái tài khoản" (đã áp các bộ lọc khác) */
+  demTT: { tatCa: number; hoatDong: number; khoa: number };
+  noiDung: ReactNode;
+}) => ReactNode;
+
+/** Ẩn cột ở màn hình nhỏ hơn 1280px để bảng không phải cuộn ngang. */
+export const AN_XL = "hidden xl:table-cell";
+
+/** Một nhóm trong cột bộ lọc dọc. */
+export function NhomLoc({ tieuDe, children }: { tieuDe: string; children: ReactNode }) {
+  return (
+    <div className="border-t pt-4 first:border-t-0 first:pt-0">
+      <h3 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-muted-foreground">{tieuDe}</h3>
+      <div className="space-y-0.5">{children}</div>
+    </div>
+  );
+}
+
+/** Một lựa chọn trong nhóm lọc: nút tròn + nhãn + số lượng. */
+export function MucLoc({
+  active,
+  count,
+  onClick,
+  children,
+  thut,
+}: {
+  active: boolean;
+  count?: number | undefined;
+  onClick: () => void;
+  children: ReactNode;
+  thut?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={cn(
+        "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-semibold transition-colors",
+        active ? "bg-primary/[0.07] text-primary" : "text-foreground/80 hover:bg-muted",
+        thut && "pl-7 text-[13px]",
+      )}
+    >
+      <span
+        className={cn(
+          "grid h-4 w-4 shrink-0 place-items-center rounded-full border-2 transition-colors",
+          active ? "border-primary" : "border-muted-foreground/40",
+        )}
+      >
+        {active && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
+      </span>
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      {count !== undefined && (
+        <span
+          className={cn(
+            "rounded-full px-2 py-0.5 text-[11px] font-extrabold tabular-nums",
+            active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+          )}
+        >
+          {count}
+        </span>
+      )}
+    </button>
+  );
+}
 
 /** Khung bảng: viền bo tròn, tiêu đề cột nhỏ in hoa, các dòng ngăn bằng đường mảnh. */
 export function BangQL({ cot, children }: { cot: { nhan: string; className?: string }[]; children: ReactNode }) {
   return (
     <div className="overflow-x-auto rounded-2xl border bg-card shadow-[var(--shadow-soft)]">
-      <table className="w-full min-w-[920px] text-sm">
+      <table className="w-full min-w-[720px] table-fixed text-sm">
         <thead className="border-b bg-muted/60 text-left text-xs font-extrabold uppercase tracking-wide text-muted-foreground">
           <tr>
             {cot.map((c, i) => (
@@ -129,7 +204,7 @@ export function TrangThaiTK({ trangThai }: { trangThai: string | null }) {
       ? ["Đã khóa", "bg-destructive/10 text-destructive"]
       : trangThai
         ? ["Hoạt động", "bg-success/15 text-success"]
-        : ["Chưa có tài khoản", "bg-muted text-muted-foreground"];
+        : ["Chưa cấp", "bg-muted text-muted-foreground"];
   return (
     <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-extrabold", lop)}>
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
@@ -138,7 +213,7 @@ export function TrangThaiTK({ trangThai }: { trangThai: string | null }) {
   );
 }
 
-/** Nút thao tác trong bảng (cùng cỡ ở mọi mục). */
+/** Nút thao tác trong bảng (cùng cỡ ở mọi mục). Không có chữ thì hiện chú thích khi rê chuột. */
 export function NutTT({
   icon,
   children,
@@ -150,22 +225,33 @@ export function NutTT({
   children?: ReactNode;
   onClick: () => void;
   nguyHiem?: boolean;
-  nhan?: string;
+  nhan: string;
 }) {
-  return (
+  const nut = (
     <Button
       size="sm"
       variant="outline"
-      title={nhan}
       aria-label={nhan}
       onClick={onClick}
       className={cn(
-        "h-8 gap-1.5 rounded-lg px-2.5 text-xs font-bold",
-        nguyHiem && "border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive",
+        "h-8 gap-1.5 rounded-lg text-xs font-bold",
+        children ? "px-2.5" : "w-8 px-0",
+        nguyHiem
+          ? "border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+          : "hover:border-primary hover:bg-primary/5 hover:text-primary",
       )}
     >
       {icon}
       {children}
     </Button>
+  );
+  if (children) return nut;
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>{nut}</TooltipTrigger>
+        <TooltipContent>{nhan}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }

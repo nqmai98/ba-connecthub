@@ -34,8 +34,11 @@ import { CapLaiMatKhauDialog, type MoCapLai } from "@/components/admin/CapLaiMat
 import { USERNAME_HINT, USERNAME_REGEX } from "@/lib/club-account";
 import { Card, ClubLogo, Empty, GridSkeleton } from "@/components/common";
 import {
+  AN_XL,
   BangQL,
   DanhTinh,
+  MucLoc,
+  NhomLoc,
   NutTT,
   O_BANG,
   TrangThaiTK,
@@ -45,7 +48,7 @@ import {
   type KhungLoc,
 } from "@/components/admin/BangQuanLy";
 import { ClubForm, clbSangDraft } from "@/components/forms";
-import { FilterChip, FilterGroup, ResultBar, boDau } from "@/components/student/Filters";
+import { boDau } from "@/components/student/Filters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -62,6 +65,7 @@ import { cn } from "@/lib/utils";
 export type SearchQL = {
   loai?: "tat-ca" | "sinh-vien" | "clb" | "quan-tri" | undefined;
   tk?: "co" | "chua" | undefined;
+  tt?: "hoat-dong" | "khoa" | undefined;
   q?: string | undefined;
   khoi?: "DoanThanhNien" | "HoiSinhVien" | "ChuaPhanLoai" | undefined;
   nhom?: number | undefined;
@@ -81,7 +85,7 @@ type CLBKemNhom = CauLacBo & { MaNhom: number | null; Khoi: KhoiToChuc | null };
  *  - Quản lý danh mục đơn vị trong sơ đồ tổ chức (bảng don_vi_to_chuc) – chức năng "quản lý danh mục".
  */
 export function QuanLyCLB({ khung }: { khung: KhungLoc }) {
-  const { q = "", khoi, nhom, tk, capLai, email: emailYeuCau } = routeTaiKhoan.useSearch() as SearchQL;
+  const { q = "", khoi, nhom, tk, tt, capLai, email: emailYeuCau } = routeTaiKhoan.useSearch() as SearchQL;
   const { data: dsTaiKhoan } = useDanhSachTaiKhoan();
   const khoaTK = useKhoaTaiKhoan();
   // Tài khoản đại diện của từng CLB (để hiện ngày cấp, trạng thái và khóa / mở khóa)
@@ -162,8 +166,19 @@ export function QuanLyCLB({ khung }: { khung: KhungLoc }) {
   const theoKhoi = theoTuKhoa.filter((c) =>
     !khoi ? true : khoi === "ChuaPhanLoai" ? c.Khoi == null : khoiCua(c) === khoi,
   );
-  const theoNhom = theoKhoi.filter((c) => !nhom || c.MaNhom === nhom);
   const coTK = (c: CLBKemNhom) => !!reps.data?.[c.MaCLB];
+  // Lọc trạng thái tài khoản (Đang hoạt động / Đã khóa) chỉ giữ CLB đã có tài khoản
+  const laKhoa = (c: CLBKemNhom) => tkTheoCLB.get(c.MaCLB)?.TrangThaiTaiKhoan === "BiKhoa";
+  const truocTT = theoKhoi.filter((c) => !nhom || c.MaNhom === nhom);
+  const soKhoa = truocTT.filter((c) => coTK(c) && laKhoa(c)).length;
+  const soHoatDong = truocTT.filter((c) => coTK(c) && !laKhoa(c)).length;
+  const theoNhom = truocTT
+    .filter((c) => {
+      if (!tt) return true;
+      if (!coTK(c)) return false;
+      const khoa = tkTheoCLB.get(c.MaCLB)?.TrangThaiTaiKhoan === "BiKhoa";
+      return tt === "khoa" ? khoa : !khoa;
+    });
   const chuaCoTK = theoNhom.filter((c) => !coTK(c)).length;
 
   // Sắp theo thứ tự trong sơ đồ tổ chức (Đoàn trước, Hội sau), rồi theo tên
@@ -189,12 +204,141 @@ export function QuanLyCLB({ khung }: { khung: KhungLoc }) {
   const dat = (p: Partial<SearchQL>) =>
     navigate({ to: "/admin/tai-khoan", search: (s: SearchQL) => ({ ...s, loai: "clb", ...p }), replace: true } as never);
 
-  const nhomCuaKhoi = khoi && khoi !== "ChuaPhanLoai" ? dsNhom.filter((n: NhomToChuc) => n.Khoi === khoi) : [];
+
+  const thongBaoSoDo = (chuaNhap || chuaCoCauTruc) && (
+    <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-accent bg-accent/10 p-4 sm:flex-row sm:items-center">
+      <p className="min-w-0 flex-1 font-extrabold text-primary">
+        {chuaCoCauTruc ? "CSDL chưa có cấu trúc sơ đồ tổ chức" : "Chưa nhập sơ đồ tổ chức Đoàn – Hội"}
+      </p>
+      {chuaNhap && (
+        <Button
+          onClick={nhapSoDo}
+          disabled={dangNhap}
+          className="shrink-0 rounded-xl bg-accent font-bold text-accent-foreground hover:bg-accent/90"
+        >
+          <DownloadCloud className="h-4 w-4" />
+          {dangNhap ? "Đang nhập…" : "Nhập sơ đồ tổ chức"}
+        </Button>
+      )}
+    </div>
+  );
+
+  const noiDung = (
+    <>
+      {thongBaoSoDo}
+      {isLoading ? (
+        <GridSkeleton n={3} />
+      ) : !tatCa.length ? (
+        <Empty text="Chưa có câu lạc bộ. Bấm “Thêm tài khoản CLB” để tạo CLB đầu tiên." />
+      ) : !list.length ? (
+        <Empty text="Không tìm thấy câu lạc bộ phù hợp" />
+      ) : (
+        <BangQL
+          cot={[
+            { nhan: "Câu lạc bộ" },
+            { nhan: "Tài khoản đại diện", className: "w-52" },
+            { nhan: "Ngày cấp", className: `w-48 ${AN_XL}` },
+            { nhan: "Trạng thái", className: "w-36" },
+            { nhan: "", className: "w-44" },
+          ]}
+        >
+          {list.map((c) => {
+            const u = tkTheoCLB.get(c.MaCLB);
+            const tenDN = reps.data?.[c.MaCLB];
+            const khoa = u?.TrangThaiTaiKhoan === "BiKhoa";
+            return (
+              <tr
+                key={c.MaCLB}
+                id={"club-" + c.MaCLB}
+                className={cn("transition-colors hover:bg-muted/40", c.MaCLB === fresh && "bg-accent/10")}
+              >
+                <td className={O_BANG}>
+                  <DanhTinh
+                    anh={<ClubLogo club={c} size={40} />}
+                    ten={c.TenCLB}
+                    phu={[
+                      c.don_vi_to_chuc?.TenDonVi ?? "Khác",
+                      c.Khoi ? NHAN_KHOI[c.Khoi] : null,
+                      NHAN_TRANG_THAI_HOAT_DONG[c.TrangThaiHoatDong],
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    nhan={
+                      c.MaCLB === fresh && (
+                        <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-extrabold text-accent-foreground">
+                          Vừa tạo
+                        </span>
+                      )
+                    }
+                  />
+                </td>
+                <td className={O_BANG}>
+                  {tenDN ? (
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 font-bold">
+                        <KeyRound className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                        <span className="truncate">{tenDN}</span>
+                      </div>
+                      <div className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
+                        {c.EmailLienHe || "Chưa có email liên hệ"}
+                      </div>
+                    </div>
+                  ) : (
+                    <Button
+                      size="sm"
+                      onClick={() => setThemTK({ maCLB: c.MaCLB })}
+                      className="h-8 gap-1.5 rounded-lg bg-accent px-3 text-xs font-bold text-accent-foreground shadow-sm hover:bg-accent/90"
+                    >
+                      <UserPlus className="h-3.5 w-3.5" /> Cấp tài khoản
+                    </Button>
+                  )}
+                </td>
+                <td className={`${O_BANG} ${AN_XL} whitespace-nowrap text-muted-foreground`}>
+                  {u ? formatDateTime(u.NgayCapTaiKhoan) : "—"}
+                </td>
+                <td className={O_BANG}>
+                  <TrangThaiTK trangThai={tenDN ? (u?.TrangThaiTaiKhoan ?? "HoatDong") : null} />
+                </td>
+                <td className={O_BANG}>
+                  <div className="flex justify-end gap-1.5">
+                    {tenDN && (
+                      <NutTT
+                        nhan="Cấp lại mật khẩu"
+                        icon={<KeyRound className="h-4 w-4" />}
+                        onClick={() => setCapLaiMK({ username: tenDN, email: c.EmailLienHe ?? "" })}
+                      />
+                    )}
+                    {u && (
+                      <NutTT
+                        nhan={khoa ? "Mở khóa tài khoản" : "Khóa tài khoản"}
+                        icon={khoa ? <LockOpen className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+                        onClick={() => khoaTK(u.MaNguoiDung, !khoa)}
+                      />
+                    )}
+                    <NutTT nhan="Sửa thông tin CLB" icon={<Pencil className="h-4 w-4" />} onClick={() => setEdit(c)} />
+                    <NutTT
+                      nguyHiem
+                      nhan="Xóa CLB"
+                      icon={<Trash2 className="h-4 w-4" />}
+                      onClick={() => setToDelete(c)}
+                    />
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </BangQL>
+      )}
+    </>
+  );
 
   return (
     <>
       {khung({
-        phai: (
+        soLuong: list.length,
+        donVi: "câu lạc bộ",
+        demTT: { tatCa: truocTT.length, hoatDong: soHoatDong, khoa: soKhoa },
+        congCu: (
           <>
             <Button variant="outline" className="h-10 rounded-xl font-bold" onClick={() => setDanhMuc(true)}>
               <ListTree className="h-4 w-4" /> Sơ đồ tổ chức
@@ -207,201 +351,61 @@ export function QuanLyCLB({ khung }: { khung: KhungLoc }) {
             </Button>
           </>
         ),
-        them: (
+        locThem: (
           <>
-            <FilterGroup label="Tổ chức">
-              <FilterChip active={!khoi} count={theoTuKhoa.length} onClick={() => dat({ khoi: undefined, nhom: undefined })}>
+            <NhomLoc tieuDe="Tài khoản đại diện">
+              <MucLoc active={!tk} count={theoNhom.length} onClick={() => dat({ tk: undefined })}>
                 Tất cả
-              </FilterChip>
+              </MucLoc>
+              <MucLoc active={tk === "co"} count={theoNhom.length - chuaCoTK} onClick={() => dat({ tk: tk === "co" ? undefined : "co" })}>
+                Đã cấp
+              </MucLoc>
+              <MucLoc active={tk === "chua"} count={chuaCoTK} onClick={() => dat({ tk: tk === "chua" ? undefined : "chua" })}>
+                Chưa cấp
+              </MucLoc>
+            </NhomLoc>
+            <NhomLoc tieuDe="Tổ chức">
+              <MucLoc active={!khoi} count={theoTuKhoa.length} onClick={() => dat({ khoi: undefined, nhom: undefined })}>
+                Tất cả
+              </MucLoc>
               {(Object.keys(NHAN_KHOI) as KhoiToChuc[]).map((k) => (
-                <FilterChip
-                  key={k}
-                  active={khoi === k}
-                  count={theoTuKhoa.filter((c) => khoiCua(c) === k).length}
-                  onClick={() => dat({ khoi: khoi === k ? undefined : k, nhom: undefined })}
-                >
-                  {NHAN_KHOI[k]}
-                </FilterChip>
+                <div key={k}>
+                  <MucLoc
+                    active={khoi === k && !nhom}
+                    count={theoTuKhoa.filter((c) => khoiCua(c) === k).length}
+                    onClick={() => dat({ khoi: khoi === k && !nhom ? undefined : k, nhom: undefined })}
+                  >
+                    {NHAN_KHOI[k]}
+                  </MucLoc>
+                  {/* Chọn khối thì hiện danh sách đơn vị thuộc khối đó, thụt vào trong */}
+                  {khoi === k &&
+                    dsNhom
+                      .filter((n: NhomToChuc) => n.Khoi === k)
+                      .map((n) => (
+                        <MucLoc
+                          key={n.MaNhom}
+                          thut
+                          active={nhom === n.MaNhom}
+                          count={theoKhoi.filter((c) => c.MaNhom === n.MaNhom).length}
+                          onClick={() => dat({ nhom: nhom === n.MaNhom ? undefined : n.MaNhom })}
+                        >
+                          {n.TenNhom}
+                        </MucLoc>
+                      ))}
+                </div>
               ))}
-              <FilterChip
+              <MucLoc
                 active={khoi === "ChuaPhanLoai"}
                 count={theoTuKhoa.filter((c) => c.Khoi == null).length}
                 onClick={() => dat({ khoi: khoi === "ChuaPhanLoai" ? undefined : "ChuaPhanLoai", nhom: undefined })}
               >
                 Khác / chưa chọn
-              </FilterChip>
-              {nhomCuaKhoi.length > 0 && (
-                <select
-                  aria-label="Lọc theo đơn vị"
-                  value={nhom ?? ""}
-                  onChange={(e) => dat({ nhom: e.target.value ? Number(e.target.value) : undefined })}
-                  className="h-9 shrink-0 rounded-full border bg-background px-3 text-sm font-bold text-primary"
-                >
-                  <option value="">Mọi đơn vị ({theoKhoi.length})</option>
-                  {nhomCuaKhoi.map((n) => (
-                    <option key={n.MaNhom} value={n.MaNhom}>
-                      {n.TenNhom} ({theoKhoi.filter((c) => c.MaNhom === n.MaNhom).length})
-                    </option>
-                  ))}
-                </select>
-              )}
-            </FilterGroup>
-            <FilterGroup label="Tài khoản">
-              <FilterChip active={!tk} count={theoNhom.length} onClick={() => dat({ tk: undefined })}>
-                Tất cả
-              </FilterChip>
-              <FilterChip active={tk === "co"} count={theoNhom.length - chuaCoTK} onClick={() => dat({ tk: tk === "co" ? undefined : "co" })}>
-                Đã cấp
-              </FilterChip>
-              <FilterChip active={tk === "chua"} count={chuaCoTK} onClick={() => dat({ tk: tk === "chua" ? undefined : "chua" })}>
-                Chưa cấp
-              </FilterChip>
-            </FilterGroup>
+              </MucLoc>
+            </NhomLoc>
           </>
         ),
+        noiDung,
       })}
-
-      {(chuaNhap || chuaCoCauTruc) && (
-        <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-accent bg-accent/10 p-4 sm:flex-row sm:items-center sm:p-5">
-          <div className="min-w-0 flex-1">
-            <p className="font-extrabold text-primary">
-              {chuaCoCauTruc ? "CSDL chưa có cấu trúc sơ đồ tổ chức" : "Chưa nhập sơ đồ tổ chức Đoàn – Hội"}
-            </p>
-          </div>
-          {chuaNhap && (
-            <Button
-              onClick={nhapSoDo}
-              disabled={dangNhap}
-              className="shrink-0 rounded-xl bg-accent font-bold text-accent-foreground hover:bg-accent/90"
-            >
-              <DownloadCloud className="h-4 w-4" />
-              {dangNhap ? "Đang nhập…" : "Nhập sơ đồ tổ chức"}
-            </Button>
-          )}
-        </div>
-      )}
-
-      {isLoading ? (
-        <GridSkeleton n={3} />
-      ) : !tatCa.length ? (
-        <Empty text="Chưa có câu lạc bộ. Bấm “Thêm tài khoản CLB” để tạo CLB đầu tiên." />
-      ) : (
-        <>
-          <ResultBar
-            count={list.length}
-            unit="câu lạc bộ"
-            filtering={!!q || !!khoi || !!nhom || !!tk}
-            onClear={() => navigate({ to: "/admin/tai-khoan", search: { loai: "clb" }, replace: true } as never)}
-          />
-          {!list.length ? (
-            <Empty text="Không tìm thấy câu lạc bộ phù hợp" />
-          ) : (
-            <BangQL
-              cot={[
-                { nhan: "Câu lạc bộ" },
-                { nhan: "Tài khoản đại diện", className: "w-56" },
-                { nhan: "Ngày cấp", className: "w-52" },
-                { nhan: "Trạng thái", className: "w-40" },
-                { nhan: "", className: "w-[19rem]" },
-              ]}
-            >
-              {list.map((c) => {
-                const u = tkTheoCLB.get(c.MaCLB);
-                const tenDN = reps.data?.[c.MaCLB];
-                const khoa = u?.TrangThaiTaiKhoan === "BiKhoa";
-                return (
-                  <tr
-                    key={c.MaCLB}
-                    id={"club-" + c.MaCLB}
-                    className={cn("transition-colors hover:bg-muted/40", c.MaCLB === fresh && "bg-accent/10")}
-                  >
-                    <td className={O_BANG}>
-                      <DanhTinh
-                        anh={<ClubLogo club={c} size={40} />}
-                        ten={c.TenCLB}
-                        phu={[
-                          c.don_vi_to_chuc?.TenDonVi ?? "Khác",
-                          c.Khoi ? NHAN_KHOI[c.Khoi] : null,
-                          NHAN_TRANG_THAI_HOAT_DONG[c.TrangThaiHoatDong],
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                        nhan={
-                          c.MaCLB === fresh && (
-                            <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-extrabold text-accent-foreground">
-                              Vừa tạo
-                            </span>
-                          )
-                        }
-                      />
-                    </td>
-                    <td className={O_BANG}>
-                      {tenDN ? (
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 font-bold">
-                            <KeyRound className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                            <span className="truncate">{tenDN}</span>
-                          </div>
-                          <div className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
-                            {c.EmailLienHe || "Chưa có email liên hệ"}
-                          </div>
-                        </div>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </td>
-                    <td className={`${O_BANG} whitespace-nowrap text-muted-foreground`}>
-                      {u ? formatDateTime(u.NgayCapTaiKhoan) : "—"}
-                    </td>
-                    <td className={O_BANG}>
-                      <TrangThaiTK trangThai={tenDN ? (u?.TrangThaiTaiKhoan ?? "HoatDong") : null} />
-                    </td>
-                    <td className={O_BANG}>
-                      <div className="flex justify-end gap-2">
-                        {tenDN ? (
-                          <>
-                            <NutTT
-                              nhan="Cấp lại mật khẩu"
-                              icon={<KeyRound className="h-3.5 w-3.5" />}
-                              onClick={() => setCapLaiMK({ username: tenDN, email: c.EmailLienHe ?? "" })}
-                            >
-                              Cấp lại MK
-                            </NutTT>
-                            {u && (
-                              <NutTT
-                                nhan={khoa ? "Mở khóa tài khoản" : "Khóa tài khoản"}
-                                icon={khoa ? <LockOpen className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
-                                onClick={() => khoaTK(u.MaNguoiDung, !khoa)}
-                              >
-                                {khoa ? "Mở khóa" : "Khóa"}
-                              </NutTT>
-                            )}
-                          </>
-                        ) : (
-                          <Button
-                            size="sm"
-                            onClick={() => setThemTK({ maCLB: c.MaCLB })}
-                            className="h-8 gap-1.5 rounded-lg bg-accent px-2.5 text-xs font-bold text-accent-foreground hover:bg-accent/90"
-                          >
-                            <UserPlus className="h-3.5 w-3.5" /> Cấp tài khoản
-                          </Button>
-                        )}
-                        <NutTT nhan={"Sửa " + c.TenCLB} icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => setEdit(c)} />
-                        <NutTT
-                          nguyHiem
-                          nhan={"Xóa " + c.TenCLB}
-                          icon={<Trash2 className="h-3.5 w-3.5" />}
-                          onClick={() => setToDelete(c)}
-                        />
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </BangQL>
-          )}
-        </>
-      )}
 
       {/* Sửa thông tin CLB – form điền sẵn dữ liệu hiện có, Quản trị viên chỉ sửa phần cần sửa */}
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
