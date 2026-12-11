@@ -11,7 +11,9 @@ import {
   FileText,
   MapPin,
   type LucideIcon,
+  Trash2,
 } from "lucide-react";
+import { useXoaBaiDang } from "@/lib/xoa-bai-dang";
 import { supabase } from "@/integrations/supabase/client";
 import {
   ClubLogo,
@@ -194,6 +196,8 @@ function DuyetBai({ suKien, trangThai }: { suKien: boolean; trangThai: TrangThai
   const [duyet, setDuyet] = useState<BaiCanDuyet | null>(null);
   const [tuChoi, setTuChoi] = useState<BaiCanDuyet | null>(null);
   const [lyDo, setLyDo] = useState("");
+  const [xoa, setXoa] = useState<BaiCanDuyet | null>(null);
+  const xoaBai = useXoaBaiDang();
 
   const lamMoi = () => {
     qc.invalidateQueries({ queryKey: ["kiem-duyet-bai"] });
@@ -251,9 +255,20 @@ function DuyetBai({ suKien, trangThai }: { suKien: boolean; trangThai: TrangThai
               setLyDo("");
               setTuChoi(p);
             }}
+            onXoa={() => setXoa(p)}
           />
         ))}
       </div>
+
+      <ConfirmDialog
+        open={!!xoa}
+        onOpenChange={(o) => !o && setXoa(null)}
+        title={`Xóa ${ten} “${xoa?.TieuDe ?? ""}”?`}
+        description={`${suKien ? "Sự kiện" : "Bài"} sẽ bị xóa vĩnh viễn khỏi BAV CLUBS, không khôi phục được.`}
+        confirmText="Xóa vĩnh viễn"
+        destructive
+        onConfirm={() => xoa && xoaBai(xoa.MaBaiDang, suKien)}
+      />
 
       <ConfirmDialog
         open={!!duyet}
@@ -302,7 +317,17 @@ function DuyetBai({ suKien, trangThai }: { suKien: boolean; trangThai: TrangThai
   );
 }
 
-function TheBai({ p, onDuyet, onTuChoi }: { p: BaiCanDuyet; onDuyet: () => void; onTuChoi: () => void }) {
+function TheBai({
+  p,
+  onDuyet,
+  onTuChoi,
+  onXoa,
+}: {
+  p: BaiCanDuyet;
+  onDuyet: () => void;
+  onTuChoi: () => void;
+  onXoa: () => void;
+}) {
   const [moRong, setMoRong] = useState(false);
   const luotCuoi = [...(p.kiem_duyet ?? [])].sort((a, b) =>
     b.ThoiGianKiemDuyet.localeCompare(a.ThoiGianKiemDuyet),
@@ -378,16 +403,27 @@ function TheBai({ p, onDuyet, onTuChoi }: { p: BaiCanDuyet; onDuyet: () => void;
             <span className="font-semibold text-destructive">Lý do: {luotCuoi.LyDoTuChoi}</span>
           )}
         </div>
-        {p.TrangThaiKiemDuyet === "ChoDuyet" && (
-          <div className="flex gap-2">
-            <Button variant="outline" className="border-destructive text-destructive" onClick={onTuChoi}>
-              Từ chối
-            </Button>
-            <Button className="bg-success font-bold text-success-foreground hover:bg-success/90" onClick={onDuyet}>
-              Duyệt
-            </Button>
-          </div>
-        )}
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            aria-label="Xóa"
+            title="Xóa vĩnh viễn"
+            className="border-destructive/40 px-3 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            onClick={onXoa}
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+          {p.TrangThaiKiemDuyet === "ChoDuyet" && (
+            <>
+              <Button variant="outline" className="border-destructive text-destructive" onClick={onTuChoi}>
+                Từ chối
+              </Button>
+              <Button className="bg-success font-bold text-success-foreground hover:bg-success/90" onClick={onDuyet}>
+                Duyệt
+              </Button>
+            </>
+          )}
+        </div>
       </div>
     </article>
   );

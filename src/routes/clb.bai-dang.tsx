@@ -1,9 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { CalendarDays, Eye, History, Pencil, Plus, Search } from "lucide-react";
+import { CalendarDays, Eye, History, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { useXoaBaiDang } from "@/lib/xoa-bai-dang";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  ConfirmDialog,
   Empty,
   GridSkeleton,
   LoaiBaiDangBadge,
@@ -59,6 +61,8 @@ function MyPosts() {
   const qc = useQueryClient();
   const [edit, setEdit] = useState<BaiDang | null>(null);
   const [lichSu, setLichSu] = useState<BaiDangKemKiemDuyet | null>(null);
+  const [xoa, setXoa] = useState<BaiDangKemKiemDuyet | null>(null);
+  const xoaBai = useXoaBaiDang();
   const [trangThai, setTrangThai] = useState<TrangThaiKiemDuyet | "TatCa">("TatCa");
   const [loai, setLoai] = useState<"TatCa" | "TinBai" | "SuKien">("TatCa");
   const [tuKhoa, setTuKhoa] = useState("");
@@ -230,6 +234,16 @@ function MyPosts() {
                       <Pencil className="h-3.5 w-3.5" />
                       {p.TrangThaiKiemDuyet === "TuChoi" ? "Sửa & gửi lại" : "Sửa"}
                     </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-label="Xóa bài"
+                      title="Xóa bài"
+                      className="border-destructive/40 px-2.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      onClick={() => setXoa(p)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
                   </div>
                 </div>
               </article>
@@ -237,6 +251,16 @@ function MyPosts() {
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={!!xoa}
+        onOpenChange={(o) => !o && setXoa(null)}
+        title={`Xóa ${xoa?.LoaiBaiDang === "SuKien" ? "sự kiện" : "bài đăng"} “${xoa?.TieuDe ?? ""}”?`}
+        description="Bài sẽ bị xóa vĩnh viễn khỏi BAV CLUBS, không khôi phục được."
+        confirmText="Xóa vĩnh viễn"
+        destructive
+        onConfirm={() => xoa && xoaBai(xoa.MaBaiDang, xoa.LoaiBaiDang === "SuKien")}
+      />
 
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
