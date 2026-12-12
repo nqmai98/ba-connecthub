@@ -233,10 +233,6 @@ export function HoSoNguoiDung({ khu = "sinh-vien" }: { khu?: "sinh-vien" | "clb"
             {nguoiDung.TenDangNhap && <Dong nhan="Tên đăng nhập" giaTri={nguoiDung.TenDangNhap} />}
             <Dong nhan="Trạng thái" giaTri={biKhoa ? "Bị khóa" : "Đang hoạt động"} />
             <Dong nhan="Ngày tạo tài khoản" giaTri={formatDateTime(nguoiDung.NgayCapTaiKhoan)} />
-            <Dong
-              nhan="Đăng nhập bằng"
-              giaTri={laGoogle ? "Google" : "Email & mật khẩu"}
-            />
           </dl>
           {!laGoogle && <DoiMatKhau />}
           <Button

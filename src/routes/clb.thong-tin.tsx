@@ -1,5 +1,8 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { CheckCircle2 } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Card, Empty, GridSkeleton, Page, RoleGate } from "@/components/common";
 import { ClubForm, clbSangDraft } from "@/components/forms";
 import { useCLBCuaToi } from "@/lib/data";
@@ -27,6 +30,16 @@ export const Route = createFileRoute("/clb/thong-tin")({
 function ClubInfo() {
   const { club, isLoading } = useCLBCuaToi();
   const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [thanhCong, setThanhCong] = useState(false);
+  const denYeuCau = () => navigate({ to: "/clb/yeu-cau" });
+
+  // Gửi thành công: hiện thông báo rồi tự chuyển sang trang Yêu cầu cập nhật sau 3 giây
+  useEffect(() => {
+    if (!thanhCong) return;
+    const t = setTimeout(denYeuCau, 3000);
+    return () => clearTimeout(t);
+  }, [thanhCong]);
 
   return (
     <Page
@@ -48,10 +61,26 @@ function ClubInfo() {
             key={club.MaCLB}
             initial={clbSangDraft(club)}
             cheDo="yeu-cau"
-            onSaved={() => qc.invalidateQueries({ queryKey: ["yeu_cau_cua_clb"] })}
+            onSaved={() => {
+              void qc.invalidateQueries({ queryKey: ["yeu_cau_cua_clb"] });
+              setThanhCong(true);
+            }}
           />
         </Card>
       )}
+
+      <Dialog open={thanhCong} onOpenChange={(o) => !o && denYeuCau()}>
+        <DialogContent className="max-w-sm text-center sm:max-w-sm">
+          <CheckCircle2 className="mx-auto h-14 w-14 text-success" />
+          <DialogTitle className="text-xl">Gửi yêu cầu thành công</DialogTitle>
+          <DialogDescription className="font-semibold">
+            Yêu cầu cập nhật thông tin CLB đã được gửi tới Quản trị viên và đang chờ duyệt.
+          </DialogDescription>
+          <Button className="mt-2 w-full bg-primary font-bold" onClick={denYeuCau}>
+            Xem yêu cầu cập nhật
+          </Button>
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ImagePlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -390,6 +390,24 @@ export function ClubForm({
   const [f, setF] = useState<CLBDraft>(initial);
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof CLBDraft>(k: K, v: CLBDraft[K]) => setF({ ...f, [k]: v });
+  // Đã gửi yêu cầu thành công: khóa nút để không gửi trùng
+  const [daGui, setDaGui] = useState(false);
+
+  /**
+   * Các trường CLB thực sự thay đổi so với thông tin hiện tại (sửa, thêm hoặc xóa nội dung).
+   * Ô để trống và ô chưa có dữ liệu coi như giống nhau; khoảng trắng thừa ở hai đầu không tính.
+   */
+  const thayDoi = useMemo(() => {
+    const chuan = (v: unknown) => (typeof v === "string" ? v.trim() : v) ?? "";
+    const kq: Partial<Record<TruongCLBCoTheSua, unknown>> = {};
+    for (const k of TRUONG_CLB_CO_THE_SUA) {
+      const moi = f[k as keyof CLBDraft];
+      if (chuan(moi) !== chuan(initial[k as keyof CLBDraft])) kq[k] = typeof moi === "string" ? moi.trim() : moi;
+    }
+    return kq;
+  }, [f, initial]);
+  const coThayDoi = Object.keys(thayDoi).length > 0;
+  const khoaNutGui = cheDo === "yeu-cau" && (!coThayDoi || daGui);
 
   const save = async () => {
     if (!f.TenCLB.trim()) {
@@ -419,12 +437,7 @@ export function ClubForm({
       } else {
         if (!f.MaCLB) throw new Error("Thiếu mã câu lạc bộ");
         // Chỉ gửi những trường thực sự thay đổi
-        const thayDoi: Partial<Record<TruongCLBCoTheSua, unknown>> = {};
-        for (const k of TRUONG_CLB_CO_THE_SUA) {
-          const moi = k === "TenCLB" ? f.TenCLB.trim() : f[k as keyof CLBDraft];
-          if (moi !== initial[k as keyof CLBDraft]) thayDoi[k] = moi;
-        }
-        if (!Object.keys(thayDoi).length) {
+        if (!coThayDoi || daGui) {
           toast.info("Bạn chưa thay đổi thông tin nào");
           setBusy(false);
           return;
@@ -434,7 +447,7 @@ export function ClubForm({
           NoiDungThayDoi: JSON.stringify(thayDoi),
         });
         if (r.error) throw r.error;
-        toast.success("Đã gửi yêu cầu cập nhật, đang chờ Quản trị viên duyệt");
+        setDaGui(true);
       }
       onSaved();
     } catch (err) {
@@ -589,7 +602,11 @@ export function ClubForm({
         </div>
       )}
       <div className="flex justify-end">
-        <Button disabled={busy} onClick={save} className="bg-primary font-bold">
+        <Button
+          disabled={busy || khoaNutGui}
+          onClick={save}
+          className="bg-primary font-bold disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+        >
           {busy ? "Đang lưu..." : cheDo === "admin" ? "Lưu thay đổi" : "Gửi yêu cầu cập nhật"}
         </Button>
       </div>
