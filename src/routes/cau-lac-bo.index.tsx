@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { z } from "zod";
-import { NHAN_KHOI, useCauLacBo, type KhoiToChuc } from "@/lib/data";
+import { NHAN_KHOI, useCLBHienThi, type KhoiToChuc } from "@/lib/data";
 import { khoiCuaCLB, maNhomCuaCLB, useSoDoToChuc } from "@/lib/so-do-to-chuc";
 import { ClubCard, Empty, GridSkeleton, Page } from "@/components/common";
 import { Button } from "@/components/ui/button";
@@ -47,7 +47,7 @@ function ClubList() {
   const { q = "", khoi, nhom } = Route.useSearch();
   const navigate = useNavigate({ from: "/cau-lac-bo/" });
   const { data: dsNhom } = useSoDoToChuc();
-  const { data: clubs, isLoading } = useCauLacBo();
+  const { data: clubs, isLoading } = useCLBHienThi();
 
   const nhomTheoMa = useMemo(() => new Map(dsNhom.map((n) => [n.MaNhom, n])), [dsNhom]);
 

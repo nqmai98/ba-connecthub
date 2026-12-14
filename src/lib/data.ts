@@ -1,3 +1,4 @@
+import { maCLBCoTaiKhoan } from "@/lib/clb-cong-khai.functions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -238,6 +239,26 @@ export function useCauLacBo() {
 }
 
 /** CLB mà tài khoản Đại diện CLB đang đăng nhập phụ trách (quan hệ 1–1). */
+/**
+ * Danh sách CLB hiển thị cho sinh viên: chỉ những CLB đã được cấp tài khoản đại diện đang hoạt động
+ * (CLB chưa có người quản lý thì ẩn cho đỡ rối). Trang quản trị vẫn dùng useCauLacBo() đủ mọi CLB.
+ */
+export function useCLBHienThi() {
+  const q = useCauLacBo();
+  const coTK = useQuery({
+    queryKey: ["clb-co-tai-khoan"],
+    staleTime: 5 * 60_000,
+    queryFn: () => maCLBCoTaiKhoan(),
+  });
+  const ds = coTK.data ? new Set(coTK.data) : null;
+  return {
+    ...q,
+    // Chưa tra được danh sách tài khoản (lỗi mạng…) thì hiện đủ để trang không trống
+    data: q.data && ds ? q.data.filter((c) => ds.has(c.MaCLB)) : coTK.isError ? q.data : undefined,
+    isLoading: q.isLoading || (coTK.isLoading && !coTK.isError),
+  };
+}
+
 export function useCLBCuaToi() {
   const { maCLB } = useAuth();
   const { data, isLoading } = useCauLacBo();

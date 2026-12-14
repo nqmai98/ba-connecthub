@@ -4,7 +4,7 @@ import { Compass, Network, Search } from "lucide-react";
 import logo from "@/assets/bav-logo.png.asset.json";
 import {
   NHAN_KHOI,
-  useCauLacBo,
+  useCLBHienThi,
   useSuKien,
   type CauLacBo,
   type KhoiToChuc,
@@ -36,7 +36,7 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const { data: dsNhom } = useSoDoToChuc();
-  const { data: clubs, isLoading } = useCauLacBo();
+  const { data: clubs, isLoading } = useCLBHienThi();
   const { data: suKien, isLoading: evLoading } = useSuKien({ sapDienRa: true });
   const dangHoatDong = (clubs ?? []).filter((c) => c.TrangThaiHoatDong !== "NgungHoatDong");
   const noiBat = dangHoatDong.filter((c) => c.NoiBat).slice(0, 6);
