@@ -110,7 +110,7 @@ export function HotEventsBanner() {
         </div>
 
         {n > 1 && (
-          <div className="mt-6 flex items-center justify-between gap-4">
+          <div className="mt-4 flex items-center justify-between gap-4">
             <div className="flex items-center gap-2" role="tablist" aria-label="Chọn bài viết">
               {suKien.map((e, i) => (
                 <button
@@ -166,7 +166,7 @@ function BannerShell({ children }: { children: ReactNode }) {
     <section className="bg-galaxy overflow-hidden text-white">
       <div className="galaxy-stars" aria-hidden />
       <div className="galaxy-milkyway" aria-hidden />
-      <div className="relative mx-auto max-w-7xl px-4 pb-20 pt-8 sm:px-6 md:pb-24 md:pt-12">{children}</div>
+      <div className="relative mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6 md:pb-20 md:pt-8">{children}</div>
     </section>
   );
 }
@@ -180,7 +180,7 @@ function Slide({ e, active, total }: { e: BaiVietNoiBat; active: boolean; total:
       aria-label={`${e.Hang} / ${total}`}
       // Mọi slide chồng lên cùng một ô lưới để banner giữ chiều cao ổn định khi lướt
       className={cn(
-        "col-start-1 row-start-1 grid items-center gap-6 transition-all duration-700 ease-out md:grid-cols-[1.15fr_1fr] md:gap-10",
+        "col-start-1 row-start-1 grid items-center gap-5 transition-all duration-700 ease-out md:grid-cols-[1.2fr_1fr] md:gap-8",
         active ? "visible translate-x-0 opacity-100" : "invisible translate-x-6 opacity-0",
       )}
     >
@@ -199,14 +199,14 @@ function Slide({ e, active, total }: { e: BaiVietNoiBat; active: boolean; total:
           )}
         </div>
 
-        <h2 className="mt-4 line-clamp-3 text-2xl leading-tight sm:text-4xl">{e.TieuDe}</h2>
+        <h2 className="mt-3 line-clamp-2 text-xl leading-tight sm:text-3xl">{e.TieuDe}</h2>
         {e.NoiDung && (
-          <p className="mt-3 line-clamp-2 max-w-xl text-sm font-medium text-white/75 sm:text-base">
+          <p className="mt-2 line-clamp-2 max-w-xl text-sm font-medium text-white/75">
             {vanBanThuan(e.NoiDung)}
           </p>
         )}
 
-        <ul className="mt-5 space-y-2 text-sm font-semibold text-white/90">
+        <ul className="mt-3 space-y-1.5 text-sm font-semibold text-white/90">
           <li className="flex items-start gap-2">
             <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
             {sk ? formatKhoangThoiGian(sk.ThoiGianBatDau, sk.ThoiGianKetThuc) : `Đăng ${formatDateTime(e.NgayDang)}`}
@@ -225,7 +225,7 @@ function Slide({ e, active, total }: { e: BaiVietNoiBat; active: boolean; total:
           )}
         </ul>
 
-        <div className="mt-6 flex flex-wrap gap-3">
+        <div className="mt-4 flex flex-wrap items-center gap-3">
           {e.cau_lac_bo && (
             <Button
               asChild
@@ -245,14 +245,14 @@ function Slide({ e, active, total }: { e: BaiVietNoiBat; active: boolean; total:
           )}
         </div>
 
-        <dl className="mt-5 flex flex-wrap gap-x-5 gap-y-1 text-xs font-bold text-white/75">
+        <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs font-bold text-white/75">
           <ChiSo icon={Eye} so={e.LuotXem} nhan="lượt xem" />
           {sk && <ChiSo icon={Heart} so={e.LuotYeuThich} nhan="lượt yêu thích" />}
         </dl>
       </div>
 
       <div className="order-1 md:order-2">
-        <div className="relative mx-auto aspect-[16/10] w-full max-w-lg">
+        <div className="relative mx-auto aspect-[16/9] w-full max-w-md">
           <div className="absolute -inset-3 rounded-[2rem] bg-gradient-to-br from-accent/50 via-white/10 to-[#2f4a9e]/60 blur-2xl" />
           <div className="relative h-full overflow-hidden rounded-3xl border border-white/20 bg-white/10 shadow-2xl">
             {e.AnhBia ? (
@@ -290,31 +290,31 @@ function IntroSlide() {
     <div className="grid items-center gap-8 md:grid-cols-[1fr_auto]">
       <div>
         <p className="text-sm font-bold uppercase tracking-widest text-accent">Học viện Ngân hàng</p>
-        <h1 className="mt-2 text-3xl leading-tight sm:text-5xl">
+        <h1 className="mt-2 text-2xl leading-tight sm:text-4xl">
           Tìm câu lạc bộ <span className="text-accent">dành cho bạn</span>
         </h1>
-        <p className="mt-4 max-w-xl font-medium text-white/80">
+        <p className="mt-3 max-w-xl font-medium text-white/80">
           Tra cứu câu lạc bộ, liên chi đoàn, liên chi hội và đội nhóm. Theo dõi hoạt động, lưu sự
           kiện yêu thích vào lịch cá nhân.
         </p>
         <Button
           asChild
           size="lg"
-          className="mt-6 bg-accent font-extrabold text-accent-foreground hover:bg-accent/90"
+          className="mt-4 bg-accent font-extrabold text-accent-foreground hover:bg-accent/90"
         >
           <Link to="/cau-lac-bo">
             <Search className="h-5 w-5" /> Tìm câu lạc bộ
           </Link>
         </Button>
       </div>
-      <img src={logo.url} alt="Logo BAV" className="mx-auto hidden h-52 w-auto drop-shadow-xl md:block" />
+      <img src={logo.url} alt="Logo BAV" className="mx-auto hidden h-36 w-auto drop-shadow-xl md:block" />
     </div>
   );
 }
 
 function BannerSkeleton() {
   return (
-    <div className="grid items-center gap-8 md:grid-cols-[1.15fr_1fr]">
+    <div className="grid items-center gap-8 md:grid-cols-[1.2fr_1fr]">
       <div className="space-y-4">
         <Skeleton className="h-6 w-32 bg-white/15" />
         <Skeleton className="h-10 w-full bg-white/15" />
@@ -322,7 +322,7 @@ function BannerSkeleton() {
         <Skeleton className="h-5 w-1/2 bg-white/15" />
         <Skeleton className="h-11 w-48 bg-white/15" />
       </div>
-      <Skeleton className="aspect-[16/10] w-full rounded-3xl bg-white/15" />
+      <Skeleton className="mx-auto aspect-[16/9] w-full max-w-md rounded-3xl bg-white/15" />
     </div>
   );
 }
