@@ -19,7 +19,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { doiEmailAdmin } from "@/lib/admin.functions";
 import { NHAN_VAI_TRO, homePath, useAuth } from "@/lib/auth";
-import { formatDateTime, useThongBao, useTheoDoi, useYeuThich } from "@/lib/data";
+import { formatDateTime, useCLBCuaToi, useThongBao, useTheoDoi, useYeuThich } from "@/lib/data";
 import { CLUB_EMAIL_DOMAIN, emailToUsername } from "@/lib/club-account";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,6 +40,8 @@ export function HoSoNguoiDung({ khu = "sinh-vien" }: { khu?: "sinh-vien" | "clb"
   const { data: theoDoi } = useTheoDoi();
   const { data: yeuThich } = useYeuThich();
   const { data: thongBao } = useThongBao();
+  // Đại diện CLB: ảnh hồ sơ lấy theo logo CLB (đổi logo ở Thông tin CLB, được duyệt là ảnh hồ sơ đổi theo)
+  const { club: clbCuaToi } = useCLBCuaToi();
 
   const [hoTen, setHoTen] = useState("");
   const [sdt, setSdt] = useState("");
@@ -58,7 +60,9 @@ export function HoSoNguoiDung({ khu = "sinh-vien" }: { khu?: "sinh-vien" | "clb"
   const laTaiKhoanCLB = nguoiDung.EmailTruong.toLowerCase().endsWith(CLUB_EMAIL_DOMAIN);
   const tenDangNhap = laTaiKhoanCLB ? emailToUsername(nguoiDung.EmailTruong) : nguoiDung.EmailTruong;
 
-  const anhDaiDien = session?.user.user_metadata?.["avatar_url"] as string | undefined;
+  const anhDaiDien =
+    (khu === "clb" ? clbCuaToi?.LogoCLB : null) ||
+    (session?.user.user_metadata?.["avatar_url"] as string | undefined);
   const tenHienThi = nguoiDung.HoTen || nguoiDung.TenDangNhap || tenDangNhap;
   const chuCai = tenHienThi
     .split(/\s+/)
@@ -104,7 +108,7 @@ export function HoSoNguoiDung({ khu = "sinh-vien" }: { khu?: "sinh-vien" | "clb"
               src={anhDaiDien}
               alt=""
               referrerPolicy="no-referrer"
-              className="h-24 w-24 shrink-0 rounded-full border-4 border-white/30 object-cover"
+              className="h-24 w-24 shrink-0 rounded-full border-4 border-white/30 bg-white object-cover"
             />
           ) : (
             <div className="grid h-24 w-24 shrink-0 place-items-center rounded-full border-4 border-white/30 bg-accent text-3xl font-extrabold text-accent-foreground">
