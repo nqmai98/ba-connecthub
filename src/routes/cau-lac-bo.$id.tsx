@@ -161,7 +161,7 @@ function ClubDetail() {
         <div className="space-y-4">
           {c.BanChuyenMon && (
             <Card>
-              <h2 className="mb-2 text-lg">Ban chuyên môn</h2>
+              <h2 className="mb-2 text-lg">Các ban hoạt động</h2>
               <div className="flex flex-wrap gap-2">
                 {lines(c.BanChuyenMon).map((d) => (
                   <span

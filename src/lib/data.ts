@@ -196,7 +196,7 @@ export const NHAN_TRUONG_CLB: Record<TruongCLBCoTheSua, string> = {
   ThongTinLienHe: "Thông tin liên hệ",
   Fanpage: "Fanpage",
   GioiThieuNgan: "Giới thiệu ngắn",
-  BanChuyenMon: "Ban chuyên môn",
+  BanChuyenMon: "Các ban hoạt động",
   ThanhTich: "Thành tích nổi bật",
   AnhBia: "Ảnh bìa",
 };
