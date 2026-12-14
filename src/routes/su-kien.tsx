@@ -85,7 +85,7 @@ function EventsPage() {
         <>
           <ResultBar count={list.length} unit="sự kiện" filtering={dangLoc} onClear={xoaLoc} />
           {list.length ? (
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {list.map((e) => (
                 <EventCard key={e.MaBaiDang} suKien={e} />
               ))}

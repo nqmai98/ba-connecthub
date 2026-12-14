@@ -193,8 +193,11 @@ function MyPosts() {
                 key={p.MaBaiDang}
                 className="flex flex-col overflow-hidden rounded-2xl border bg-card shadow-[var(--shadow-soft)]"
               >
-                <div className="relative aspect-[16/9] bg-gradient-to-br from-primary to-primary-dark">
-                  {p.AnhBia && <img src={p.AnhBia} alt="" loading="lazy" className="h-full w-full object-cover" />}
+                {/* Khung ảnh cố định 16:9 (overflow-hidden + ảnh tuyệt đối) để mọi thẻ cao bằng nhau, mặc kệ cỡ ảnh */}
+                <div className="relative aspect-[16/9] shrink-0 overflow-hidden bg-gradient-to-br from-primary to-primary-dark">
+                  {p.AnhBia && (
+                    <img src={p.AnhBia} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                  )}
                   <span className="absolute left-3 top-3">
                     <TrangThaiKiemDuyetBadge trangThai={p.TrangThaiKiemDuyet} />
                   </span>
@@ -206,14 +209,19 @@ function MyPosts() {
                       {p.NgayDang ? `Đăng ${formatDateTime(p.NgayDang)}` : `Gửi ${formatDateTime(p.NgayTao)}`}
                     </span>
                   </div>
-                  <h3 className="mt-2 line-clamp-2 text-base leading-snug">{p.TieuDe}</h3>
-                  {p.su_kien && (
-                    <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-primary">
-                      <CalendarDays className="h-3.5 w-3.5" />
-                      {formatKhoangThoiGian(p.su_kien.ThoiGianBatDau, p.su_kien.ThoiGianKetThuc)}
-                    </p>
-                  )}
-                  <p className="mb-4 mt-1 line-clamp-2 text-sm text-muted-foreground">{vanBanThuan(p.NoiDung)}</p>
+                  {/* Tiêu đề luôn chiếm 2 dòng, dòng thời gian luôn giữ chỗ → nội dung các thẻ thẳng hàng */}
+                  <h3 className="mt-2 line-clamp-2 min-h-[2.75rem] text-base leading-snug">{p.TieuDe}</h3>
+                  <p className="mt-1 flex h-4 items-center gap-1.5 truncate text-xs font-semibold text-primary">
+                    {p.su_kien && (
+                      <>
+                        <CalendarDays className="h-3.5 w-3.5 shrink-0" />
+                        {formatKhoangThoiGian(p.su_kien.ThoiGianBatDau, p.su_kien.ThoiGianKetThuc)}
+                      </>
+                    )}
+                  </p>
+                  <p className="mb-4 mt-1.5 line-clamp-2 min-h-[2.5rem] text-sm text-muted-foreground">
+                    {vanBanThuan(p.NoiDung)}
+                  </p>
                   {p.TrangThaiKiemDuyet === "TuChoi" && (
                     <p className="mt-2 rounded-lg bg-destructive/10 px-2.5 py-1.5 text-xs font-semibold text-destructive">
                       Lý do từ chối: {moiNhat?.LyDoTuChoi || "không ghi nhận"}

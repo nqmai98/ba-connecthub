@@ -337,14 +337,15 @@ function TheBai({
     <article className="overflow-hidden rounded-2xl border bg-card shadow-[var(--shadow-soft)]">
       <div className="flex flex-col gap-4 p-4 sm:flex-row sm:p-5">
         {p.AnhBia && (
-          <img
-            src={p.AnhBia}
-            alt=""
+          // Khung ảnh bìa cố định tỉ lệ 16:9, ảnh tự cắt vừa khung – không bị kéo dãn khi xem chi tiết
+          <div
             className={cn(
-              "w-full shrink-0 rounded-xl border object-cover sm:w-44",
-              moRong ? "sm:h-auto" : "h-40 sm:h-28",
+              "relative aspect-[16/9] w-full shrink-0 self-start overflow-hidden rounded-xl border bg-muted",
+              moRong ? "sm:w-72" : "sm:w-48",
             )}
-          />
+          >
+            <img src={p.AnhBia} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+          </div>
         )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2 text-sm">

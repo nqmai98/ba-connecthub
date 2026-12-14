@@ -26,6 +26,7 @@ import { ConfirmDialog } from "@/components/common";
 import { cn } from "@/lib/utils";
 import { RichTextEditor } from "@/components/RichTextEditor";
 import { ChonNam } from "@/components/ChonNam";
+import { ChonNgayGio } from "@/components/ChonNgayGio";
 import { useSoDoToChuc } from "@/lib/so-do-to-chuc";
 import { anhTrongBai, lamSachHtml, vanBanThuan } from "@/lib/noi-dung";
 
@@ -79,7 +80,7 @@ function ImageField({
   );
 }
 
-/** ISO -> giá trị cho <input type="datetime-local"> theo giờ địa phương. */
+/** ISO -> chuỗi giờ địa phương "YYYY-MM-DDTHH:mm" (dùng cho ô chọn ngày giờ). */
 const toLocal = (iso: string | null | undefined) =>
   iso
     ? new Date(new Date(iso).getTime() - new Date().getTimezoneOffset() * 60000)
@@ -130,9 +131,24 @@ export function PostForm({
       toast.error("Vui lòng điền đầy đủ các trường bắt buộc");
       return;
     }
-    if (laSuKien && new Date(f.ThoiGianKetThuc) < new Date(f.ThoiGianBatDau)) {
+    // Chỉ chặn thời điểm đã qua khi vừa chọn mới / đổi thời gian;
+    // sự kiện cũ giữ nguyên thời gian thì vẫn sửa được nội dung khác
+    const bayGio = new Date();
+    const batDauMoi = f.ThoiGianBatDau !== toLocal(initial?.su_kien?.ThoiGianBatDau);
+    const ketThucMoi = f.ThoiGianKetThuc !== toLocal(initial?.su_kien?.ThoiGianKetThuc);
+    if (laSuKien && batDauMoi && new Date(f.ThoiGianBatDau) <= bayGio) {
+      setErrs({ ThoiGianBatDau: true });
+      toast.error("Thời gian bắt đầu phải sau thời điểm hiện tại");
+      return;
+    }
+    if (laSuKien && new Date(f.ThoiGianKetThuc) <= new Date(f.ThoiGianBatDau)) {
       setErrs({ ThoiGianKetThuc: true });
       toast.error("Thời gian kết thúc phải sau thời gian bắt đầu");
+      return;
+    }
+    if (laSuKien && ketThucMoi && new Date(f.ThoiGianKetThuc) <= bayGio) {
+      setErrs({ ThoiGianKetThuc: true });
+      toast.error("Thời gian kết thúc phải sau thời điểm hiện tại");
       return;
     }
 
@@ -248,20 +264,27 @@ export function PostForm({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label>Thời gian bắt đầu *</Label>
-              <Input
-                className={err("ThoiGianBatDau")}
-                type="datetime-local"
+              <ChonNgayGio
+                loi={errs["ThoiGianBatDau"]}
                 value={f.ThoiGianBatDau}
-                onChange={(e) => setF({ ...f, ThoiGianBatDau: e.target.value })}
+                onChange={(v) => {
+                  // Kết thúc đang sớm hơn bắt đầu mới thì xóa để chọn lại
+                  const ketThuc = f.ThoiGianKetThuc && new Date(f.ThoiGianKetThuc) <= new Date(v) ? "" : f.ThoiGianKetThuc;
+                  setF({ ...f, ThoiGianBatDau: v, ThoiGianKetThuc: ketThuc });
+                  setErrs({ ...errs, ThoiGianBatDau: false });
+                }}
               />
             </div>
             <div className="space-y-1.5">
               <Label>Thời gian kết thúc *</Label>
-              <Input
-                className={err("ThoiGianKetThuc")}
-                type="datetime-local"
+              <ChonNgayGio
+                loi={errs["ThoiGianKetThuc"]}
                 value={f.ThoiGianKetThuc}
-                onChange={(e) => setF({ ...f, ThoiGianKetThuc: e.target.value })}
+                min={f.ThoiGianBatDau ? new Date(f.ThoiGianBatDau) : undefined}
+                onChange={(v) => {
+                  setF({ ...f, ThoiGianKetThuc: v });
+                  setErrs({ ...errs, ThoiGianKetThuc: false });
+                }}
               />
             </div>
           </div>

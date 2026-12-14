@@ -85,7 +85,7 @@ function Home() {
           {evLoading ? (
             <GridSkeleton n={3} />
           ) : suKien?.length ? (
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {suKien.slice(0, 6).map((e) => (
                 <EventCard key={e.MaBaiDang} suKien={e} />
               ))}

@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from "react";
 import { Link, Navigate, useRouterState } from "@tanstack/react-router";
-import { vanBanThuan } from "@/lib/noi-dung";
 import { Bell, BellOff, Calendar, Inbox, MapPin, Star, Users } from "lucide-react";
 import { useAuth, type TenVaiTro } from "@/lib/auth";
 import {
@@ -362,45 +361,51 @@ export function ClubCard({ club }: { club: CauLacBo }) {
   );
 }
 
+/**
+ * Thẻ sự kiện cùng một khuôn ở mọi nơi: ảnh bìa ngang 16:9 ở trên (ảnh tự cắt vừa khung, không phụ thuộc
+ * cỡ ảnh gốc), nội dung bên dưới với số dòng cố định → các thẻ trong cùng hàng luôn cao bằng nhau.
+ */
 export function EventCard({ suKien }: { suKien: SuKien }) {
   return (
-    <div className="flex flex-col overflow-hidden rounded-2xl border bg-card shadow-[var(--shadow-soft)] sm:flex-row">
-      <div className="h-40 shrink-0 bg-gradient-to-br from-primary to-primary-dark sm:h-auto sm:w-2/5">
+    <div className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-[var(--shadow-soft)] transition hover:-translate-y-0.5 hover:border-primary">
+      <Link
+        to="/bai-viet/$id"
+        params={{ id: String(suKien.MaBaiDang) }}
+        className="relative block aspect-[16/9] shrink-0 overflow-hidden bg-gradient-to-br from-primary to-primary-dark"
+        aria-label={suKien.TieuDe}
+      >
         {suKien.AnhBia ? (
           <img
             src={suKien.AnhBia}
-            alt={suKien.TieuDe}
-            className="h-full w-full object-cover"
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105"
             loading="lazy"
           />
         ) : (
-          <div className="grid h-full place-items-center p-4 text-center text-lg font-extrabold text-primary-foreground">
+          <span className="absolute inset-0 grid place-items-center p-4 text-center text-lg font-extrabold text-primary-foreground">
             {suKien.cau_lac_bo?.TenCLB}
-          </div>
+          </span>
         )}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-2 border-l-0 p-4 sm:border-l-4 sm:border-l-primary">
-        <div className="flex flex-wrap gap-1.5">
+        <span className="absolute left-3 top-3 flex flex-wrap gap-1.5">
           <LoaiSuKienBadge loai={suKien.LoaiSuKien} />
           <TrangThaiDienRaBadge trangThai={suKien.TrangThaiDienRa} />
-        </div>
-        <h3 className="text-lg leading-snug text-primary">
+        </span>
+      </Link>
+      <div className="flex min-w-0 flex-1 flex-col gap-2 p-4">
+        <h3 className="line-clamp-2 min-h-[2.75rem] text-base leading-snug text-primary">
           <Link to="/bai-viet/$id" params={{ id: String(suKien.MaBaiDang) }} className="hover:underline">
             {suKien.TieuDe}
           </Link>
         </h3>
-        <p className="line-clamp-2 text-sm italic text-muted-foreground">{vanBanThuan(suKien.NoiDung)}</p>
-        <div className="space-y-1 text-sm font-semibold text-muted-foreground">
+        <div className="space-y-1.5 text-sm font-semibold text-muted-foreground">
           <div className="flex items-center gap-2">
             <Calendar className="h-4 w-4 shrink-0 text-primary" />
-            {formatKhoangThoiGian(suKien.ThoiGianBatDau, suKien.ThoiGianKetThuc)}
+            <span className="truncate">{formatKhoangThoiGian(suKien.ThoiGianBatDau, suKien.ThoiGianKetThuc)}</span>
           </div>
-          {suKien.DiaDiem && (
-            <div className="flex items-center gap-2">
-              <MapPin className="h-4 w-4 shrink-0 text-primary" />
-              {suKien.DiaDiem}
-            </div>
-          )}
+          <div className="flex items-center gap-2" title={suKien.DiaDiem ?? undefined}>
+            <MapPin className="h-4 w-4 shrink-0 text-primary" />
+            <span className="truncate">{suKien.DiaDiem || "—"}</span>
+          </div>
           {suKien.cau_lac_bo && (
             <Link
               to="/cau-lac-bo/$id"
@@ -408,11 +413,11 @@ export function EventCard({ suKien }: { suKien: SuKien }) {
               className="flex items-center gap-2 hover:text-primary"
             >
               <Users className="h-4 w-4 shrink-0 text-primary" />
-              Đơn vị tổ chức: {suKien.cau_lac_bo.TenCLB}
+              <span className="truncate">{suKien.cau_lac_bo.TenCLB}</span>
             </Link>
           )}
         </div>
-        <div className="mt-auto flex justify-end pt-2">
+        <div className="mt-auto flex justify-end pt-1">
           <FavoriteButton maBaiDang={suKien.MaBaiDang} />
         </div>
       </div>
