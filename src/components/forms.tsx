@@ -221,25 +221,7 @@ export function PostForm({
           ))}
         </div>
       </div>
-      <div className="space-y-1.5">
-        <Label>Tiêu đề *</Label>
-        <Input
-          className={err("TieuDe")}
-          maxLength={255}
-          value={f.TieuDe}
-          onChange={(e) => setF({ ...f, TieuDe: e.target.value })}
-        />
-      </div>
-      <div className="space-y-1.5">
-        <Label>Nội dung *</Label>
-        <RichTextEditor
-          value={f.NoiDung}
-          loi={!!errs["NoiDung"]}
-          onChange={(html) => setF((cu) => ({ ...cu, NoiDung: html }))}
-          placeholder="Viết nội dung đăng bài..."
-        />
-      </div>
-
+      {/* Sự kiện: điền thông tin sự kiện trước, rồi mới tới tiêu đề và nội dung */}
       {laSuKien && (
         <div className="space-y-4 rounded-xl border border-dashed p-4">
           <p className="text-sm font-bold text-primary">Thông tin sự kiện</p>
@@ -299,6 +281,24 @@ export function PostForm({
           </div>
         </div>
       )}
+      <div className="space-y-1.5">
+        <Label>Tiêu đề *</Label>
+        <Input
+          className={err("TieuDe")}
+          maxLength={255}
+          value={f.TieuDe}
+          onChange={(e) => setF({ ...f, TieuDe: e.target.value })}
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label>Nội dung *</Label>
+        <RichTextEditor
+          value={f.NoiDung}
+          loi={!!errs["NoiDung"]}
+          onChange={(html) => setF((cu) => ({ ...cu, NoiDung: html }))}
+          placeholder="Viết nội dung đăng bài..."
+        />
+      </div>
 
       <ImageField
         label="Ảnh bìa (hiển thị ở danh sách tin và đầu bài viết)"
