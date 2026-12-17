@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ImagePlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -91,6 +91,12 @@ const toLocal = (iso: string | null | undefined) =>
 /* ================================================================== */
 /* Bài đăng (bai_dang + bảng con su_kien)                              */
 /* ================================================================== */
+
+/**
+ * Các loại thuộc nhóm "Tin tức" khi đăng bài. "Chương trình" không còn chọn mới,
+ * chỉ hiện khi sửa bài cũ đã thuộc loại này (dữ liệu cũ giữ nguyên).
+ */
+const LOAI_TIN: LoaiBaiDang[] = ["TinTuc", "ThongBaoCLB", "ThanhTich", "ChuongTrinh"];
 
 export function PostForm({
   maCLB,
@@ -200,27 +206,66 @@ export function PostForm({
     }
   };
 
+  // Nhớ loại tin đang chọn để bấm qua lại Tin tức ↔ Sự kiện không bị mất
+  const [loaiTinTruoc, setLoaiTinTruoc] = useState<LoaiBaiDang | null>(null);
+  useEffect(() => {
+    if (f.LoaiBaiDang !== "SuKien") setLoaiTinTruoc(f.LoaiBaiDang);
+  }, [f.LoaiBaiDang]);
+
   const err = (k: string) => (errs[k] ? "border-destructive ring-1 ring-destructive" : "");
   return (
     <div className="space-y-4">
       <div className="space-y-1.5">
         <Label>Loại bài đăng</Label>
+        {/* Hai nhóm chính: Tin tức (gồm các loại tin) và Sự kiện */}
         <div className="flex flex-wrap gap-2">
-          {(Object.keys(NHAN_LOAI_BAI_DANG) as LoaiBaiDang[]).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setF({ ...f, LoaiBaiDang: t })}
-              className={cn(
-                "rounded-xl border px-4 py-2 text-sm font-bold",
-                f.LoaiBaiDang === t ? "bg-primary text-primary-foreground" : "bg-card",
-              )}
-            >
-              {NHAN_LOAI_BAI_DANG[t]}
-            </button>
-          ))}
+          {(
+            [
+              ["tin", "Tin tức"],
+              ["su-kien", "Sự kiện"],
+            ] as const
+          ).map(([nhom, nhan]) => {
+            const chon = nhom === "su-kien" ? laSuKien : !laSuKien;
+            return (
+              <button
+                key={nhom}
+                type="button"
+                onClick={() =>
+                  !chon && setF({ ...f, LoaiBaiDang: nhom === "su-kien" ? "SuKien" : (loaiTinTruoc ?? "TinTuc") })
+                }
+                className={cn(
+                  "rounded-xl border px-5 py-2 text-sm font-bold",
+                  chon ? "bg-primary text-primary-foreground" : "bg-card",
+                )}
+              >
+                {nhan}
+              </button>
+            );
+          })}
         </div>
       </div>
+      {!laSuKien && (
+        <div className="space-y-1.5 rounded-xl border border-dashed p-4">
+          <Label>Phân loại tin</Label>
+          <div className="flex flex-wrap gap-2">
+            {LOAI_TIN.filter((t) => t !== "ChuongTrinh" || initial?.LoaiBaiDang === "ChuongTrinh").map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setF({ ...f, LoaiBaiDang: t })}
+                className={cn(
+                  "rounded-full border px-4 py-1.5 text-sm font-bold",
+                  f.LoaiBaiDang === t
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "bg-card text-foreground/80 hover:bg-muted",
+                )}
+              >
+                {NHAN_LOAI_BAI_DANG[t]}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {/* Sự kiện: điền thông tin sự kiện trước, rồi mới tới tiêu đề và nội dung */}
       {laSuKien && (
         <div className="space-y-4 rounded-xl border border-dashed p-4">
