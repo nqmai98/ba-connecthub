@@ -1,6 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { NHAN_LOAI_SU_KIEN, useSuKien, type LoaiSuKien } from "@/lib/data";
+import {
+  NHAN_LOAI_SU_KIEN,
+  NHAN_TRANG_THAI_DIEN_RA,
+  useSuKien,
+  type LoaiSuKien,
+  type TrangThaiDienRa,
+} from "@/lib/data";
 import { Empty, EventCard, GridSkeleton, Page } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { vanBanThuan } from "@/lib/noi-dung";
@@ -26,10 +32,11 @@ export const Route = createFileRoute("/su-kien")({
 });
 
 function EventsPage() {
-  const [sapDienRa, setSapDienRa] = useState(true);
+  const [thoiGian, setThoiGian] = useState<TrangThaiDienRa | "TatCa">("TatCa");
   const [loai, setLoai] = useState<LoaiSuKien | "TatCa">("TatCa");
   const [q, setQ] = useState("");
-  const { data, isLoading } = useSuKien({ sapDienRa });
+  // Lấy mọi sự kiện đã duyệt (kể cả đã diễn ra), lọc trạng thái ở trình duyệt
+  const { data, isLoading } = useSuKien();
 
   const theoTuKhoa = useMemo(() => {
     const k = boDau(q);
@@ -39,15 +46,31 @@ function EventsPage() {
     );
   }, [data, q]);
 
-  const list = useMemo(
+  const theoLoai = useMemo(
     () => theoTuKhoa.filter((e) => loai === "TatCa" || e.LoaiSuKien === loai),
     [theoTuKhoa, loai],
   );
 
-  const dangLoc = !!q || loai !== "TatCa";
+  // Thứ tự hiển thị: đang diễn ra → sắp diễn ra (gần nhất trước) → đã diễn ra (mới kết thúc trước)
+  const list = useMemo(() => {
+    const hang: Record<TrangThaiDienRa, number> = { DangDienRa: 0, SapDienRa: 1, DaDienRa: 2 };
+    const t = (s: string) => new Date(s).getTime();
+    return theoLoai
+      .filter((e) => thoiGian === "TatCa" || e.TrangThaiDienRa === thoiGian)
+      .sort(
+        (a, b) =>
+          hang[a.TrangThaiDienRa] - hang[b.TrangThaiDienRa] ||
+          (a.TrangThaiDienRa === "DaDienRa"
+            ? t(b.ThoiGianKetThuc) - t(a.ThoiGianKetThuc)
+            : t(a.ThoiGianBatDau) - t(b.ThoiGianBatDau)),
+      );
+  }, [theoLoai, thoiGian]);
+
+  const dangLoc = !!q || loai !== "TatCa" || thoiGian !== "TatCa";
   const xoaLoc = () => {
     setQ("");
     setLoai("TatCa");
+    setThoiGian("TatCa");
   };
 
   return (
@@ -55,12 +78,19 @@ function EventsPage() {
       <div className="mb-6 space-y-4 rounded-2xl border border-white/70 bg-card/80 p-4 shadow-[var(--shadow-soft)] backdrop-blur sm:p-5">
         <SearchBar value={q} onSearch={setQ} placeholder="Tìm theo tên sự kiện, địa điểm hoặc CLB tổ chức..." />
         <FilterGroup label="Thời gian">
-          <FilterChip active={sapDienRa} onClick={() => setSapDienRa(true)}>
-            Sắp diễn ra
-          </FilterChip>
-          <FilterChip active={!sapDienRa} onClick={() => setSapDienRa(false)}>
+          <FilterChip active={thoiGian === "TatCa"} count={theoLoai.length} onClick={() => setThoiGian("TatCa")}>
             Tất cả
           </FilterChip>
+          {(["DangDienRa", "SapDienRa", "DaDienRa"] as TrangThaiDienRa[]).map((t) => (
+            <FilterChip
+              key={t}
+              active={thoiGian === t}
+              count={theoLoai.filter((e) => e.TrangThaiDienRa === t).length}
+              onClick={() => setThoiGian(t)}
+            >
+              {NHAN_TRANG_THAI_DIEN_RA[t]}
+            </FilterChip>
+          ))}
         </FilterGroup>
         <FilterGroup label="Loại sự kiện">
           <FilterChip active={loai === "TatCa"} count={theoTuKhoa.length} onClick={() => setLoai("TatCa")}>
